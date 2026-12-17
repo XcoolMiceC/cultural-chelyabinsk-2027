@@ -1,0 +1,38 @@
+{
+  "name": "cultural-chelyabinsk-client",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@pbe/react-yandex-maps": "^1.2.5",
+    "@tailwindcss/vite": "^4.3.5",
+    "clsx": "^2.1.1",
+    "gsap": "^3.15.1",
+    "lucide-react": "^1.94.0",
+    "motion": "^15.0.3",
+    "ra-data-simple-rest": "^4.16.20",
+    "ra-i18n-polyglot": "^4.16.20",
+    "ra-language-russian": "^4.14.2",
+    "react": "^18.3.1",
+    "react-admin": "^4.16.20",
+    "react-dom": "^18.3.1",
+    "react-router-dom": "^6.28.1",
+    "tailwind-merge": "^3.7.3",
+    "tailwindcss": "^4.3.5"
+  },
+  "devDependencies": {
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "@vitejs/plugin-react": "^4.3.4",
+    "typescript": "~5.6.3",
+    "vite": "^5.4.11"
+  },
+  "allowScripts": {
+    "esbuild@0.21.5": true
+  }
+}

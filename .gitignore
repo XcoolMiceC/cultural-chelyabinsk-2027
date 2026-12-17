@@ -1,0 +1,16 @@
+node_modules/
+client/node_modules/
+client/dist/
+dist/
+uploads/
+*.db
+*.db-journal
+*.db-wal
+.env
+.env.local
+cookies*.txt
+*.tsbuildinfo
+.superdesign/
+slop.md
+.DS_Store
+Thumbs.db
