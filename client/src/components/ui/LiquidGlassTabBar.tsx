@@ -114,12 +114,10 @@ const LGD_STYLES = `
 }
 .lgd-shadow {
   position: absolute;
-  inset: auto 12% -5px;
-  block-size: 18px;
+  inset: auto 8% -8px;
+  block-size: 24px;
   border-radius: 50%;
-  background: var(--lgd-shade);
-  opacity: .22;
-  filter: blur(12px);
+  background: radial-gradient(ellipse at center, color-mix(in srgb, var(--lgd-shade) 24%, transparent) 0%, transparent 72%);
   pointer-events: none;
 }
 .lgd-surface {
@@ -133,14 +131,14 @@ const LGD_STYLES = `
   backdrop-filter: blur(var(--lgd-frost)) saturate(var(--lgd-saturation)) brightness(1.03);
   pointer-events: none;
 }
-.lgd { --lgd-frost: max(var(--lgd-blur), 14px); --lgd-fill: max(var(--lgd-opacity), .74); }
+.lgd { --lgd-frost: max(var(--lgd-blur), 10px); --lgd-fill: max(var(--lgd-opacity), .82); }
 .lgd[data-lensed] { --lgd-frost: var(--lgd-blur); --lgd-fill: var(--lgd-opacity); }
 .lgd[data-lensed] .lgd-surface {
   backdrop-filter: var(--lgd-lens, blur(0px)) blur(var(--lgd-frost)) saturate(var(--lgd-saturation)) brightness(1.03);
 }
 .lgd-svg { position: absolute; inset: 0 auto auto 0; overflow: visible; pointer-events: none; }
 .lgd-svg path { fill: none; stroke-linejoin: round; }
-.lgd-glow { stroke: var(--lgd-light); stroke-width: 8; opacity: calc(var(--lgd-edge) * .5); filter: blur(4px); }
+.lgd-glow { stroke: var(--lgd-light); stroke-width: 3.5; opacity: calc(var(--lgd-edge) * .26); }
 .lgd-rim { stroke-width: 1.4; opacity: var(--lgd-edge); }
 .lgd-outline { stroke: var(--lgd-shade); stroke-width: 1; opacity: .16; translate: 0 .5px; }
 .lgd-rail:not([data-ready]) :is(.lgd-svg, .lgd-bubble) { visibility: hidden; }
@@ -157,8 +155,8 @@ const LGD_STYLES = `
   background:
     radial-gradient(120% 90% at 50% 0%, rgba(255,255,255,0.32), transparent 58%),
     var(--lgd-accent);
-  -webkit-backdrop-filter: blur(10px) saturate(1.5);
-  backdrop-filter: blur(10px) saturate(1.5) var(--lgd-lens, blur(0px));
+  -webkit-backdrop-filter: blur(6px) saturate(1.3);
+  backdrop-filter: blur(6px) saturate(1.3);
   box-shadow:
     inset 0 1px 1px rgba(255,255,255,0.6),
     inset 0 -8px 10px -8px rgba(3,26,41,0.45),
@@ -443,7 +441,7 @@ export function LiquidGlassTabBar({
   const index = items.findIndex((item) => item.id === activeId);
   const depth = 22 + clamp(notchDepth, 0.9, 0, 1.4) * 7;
   const resolvedSpeed = clamp(speed, 1.15, 0.5, 2);
-  const distortion = clamp(glass?.distortion, 14, 0, 60);
+  const distortion = clamp(glass?.distortion, 0, 0, 60);
 
   useEdgeRefraction(root, distortion, id);
 

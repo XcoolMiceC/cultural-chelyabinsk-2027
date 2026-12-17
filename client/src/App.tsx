@@ -1,5 +1,15 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+} from "react";
 import { Route, Routes, useLocation, useNavigate } from "react-router-dom";
+import { MotionConfig } from "motion/react";
 import { Calendar, Heart, Map as MapIcon, Route as RouteIcon } from "lucide-react";
 import type { LayerKey, Place, User } from "./types";
 import { api } from "./api";
@@ -9,13 +19,27 @@ import { StaggeredMenu } from "./components/layout/StaggeredMenu";
 import { PortalIntro } from "./components/PortalIntro";
 import { LiquidGlassTabBar, type TabBarItem } from "./components/ui/LiquidGlassTabBar";
 import { MapPage } from "./pages/MapPage";
-import { AfishaPage } from "./pages/AfishaPage";
-import { RoutesPage } from "./pages/RoutesPage";
-import { FavoritesPage } from "./pages/FavoritesPage";
-import { MyPlacesPage } from "./pages/MyPlacesPage";
-import { LoginModal } from "./components/LoginModal";
-import { PlaceModal } from "./components/PlaceModal";
 import "./styles.css";
+
+// Code-split secondary routes and heavy modals so initial map boot stays lean on low-end devices
+const AfishaPage = lazy(() =>
+  import("./pages/AfishaPage").then((m) => ({ default: m.AfishaPage }))
+);
+const RoutesPage = lazy(() =>
+  import("./pages/RoutesPage").then((m) => ({ default: m.RoutesPage }))
+);
+const FavoritesPage = lazy(() =>
+  import("./pages/FavoritesPage").then((m) => ({ default: m.FavoritesPage }))
+);
+const MyPlacesPage = lazy(() =>
+  import("./pages/MyPlacesPage").then((m) => ({ default: m.MyPlacesPage }))
+);
+const LoginModal = lazy(() =>
+  import("./components/LoginModal").then((m) => ({ default: m.LoginModal }))
+);
+const PlaceModal = lazy(() =>
+  import("./components/PlaceModal").then((m) => ({ default: m.PlaceModal }))
+);
 
 interface EraWaveState {
   id: number;
@@ -40,7 +64,7 @@ export function App() {
     });
     waveTimeoutRef.current = window.setTimeout(() => {
       setEraWave(null);
-    }, 760);
+    }, 700);
   }, []);
 
   useEffect(() => {
@@ -54,9 +78,11 @@ export function App() {
   }, []);
 
   return (
-    <AppProvider onEraWave={triggerEraWave} onReplayPortal={replayPortal}>
-      <Shell eraWave={eraWave} portalReplayToken={portalReplayToken} />
-    </AppProvider>
+    <MotionConfig reducedMotion="user">
+      <AppProvider onEraWave={triggerEraWave} onReplayPortal={replayPortal}>
+        <Shell eraWave={eraWave} portalReplayToken={portalReplayToken} />
+      </AppProvider>
+    </MotionConfig>
   );
 }
 
@@ -89,7 +115,6 @@ function AppProvider({
   const navigate = useNavigate();
   const location = useLocation();
 
-  // Mirror data-era on documentElement so fixed portals/toasts adopt dual-era CSS variables
   useEffect(() => {
     document.documentElement.dataset.era = currentLayer;
     return () => {
@@ -281,29 +306,37 @@ function AppProvider({
   return (
     <AppContext.Provider value={value}>
       {children}
-      <LoginModal
-        type={authModal}
-        onClose={() => setAuthModal(null)}
-        onSuccess={(u) => {
-          setUser(u);
-          setAuthModal(null);
-          showToast("Вы успешно вошли в систему");
-        }}
-        onSwitch={(t) => setAuthModal(t)}
-      />
-      <PlaceModal
-        open={placeModalOpen}
-        place={editingPlace}
-        onClose={closePlaceModal}
-        onSaved={() => {
-          closePlaceModal();
-          void loadPlaces();
-        }}
-        onDeleted={() => {
-          closePlaceModal();
-          void loadPlaces();
-        }}
-      />
+      {authModal && (
+        <Suspense fallback={null}>
+          <LoginModal
+            type={authModal}
+            onClose={() => setAuthModal(null)}
+            onSuccess={(u) => {
+              setUser(u);
+              setAuthModal(null);
+              showToast("Вы успешно вошли в систему");
+            }}
+            onSwitch={(t) => setAuthModal(t)}
+          />
+        </Suspense>
+      )}
+      {placeModalOpen && (
+        <Suspense fallback={null}>
+          <PlaceModal
+            open={placeModalOpen}
+            place={editingPlace}
+            onClose={closePlaceModal}
+            onSaved={() => {
+              closePlaceModal();
+              void loadPlaces();
+            }}
+            onDeleted={() => {
+              closePlaceModal();
+              void loadPlaces();
+            }}
+          />
+        </Suspense>
+      )}
     </AppContext.Provider>
   );
 }
@@ -340,10 +373,10 @@ function Shell({
 
   return (
     <div className="app-shell" data-era={currentLayer}>
-      {/* Archival film grain & vignette (visible in History era) */}
-      <div className="archive-grain-overlay" aria-hidden="true" />
+      {/* Lightweight archival vignette — mounted only in History era */}
+      {isHistory && <div className="archive-grain-overlay" aria-hidden="true" />}
 
-      {/* Circular Time-Wave Ripple on Era Switch */}
+      {/* GPU-composited circular Time-Wave Ripple on Era Switch */}
       {eraWave && (
         <div
           key={eraWave.id}
@@ -368,16 +401,18 @@ function Shell({
       {/* Superdesign Floating Brand + StaggeredMenu Drawer */}
       <StaggeredMenu />
 
-      {/* Active Page Content */}
-      <Routes>
-        <Route path="/" element={<MapPage />} />
-        <Route path="/afisha" element={<AfishaPage />} />
-        <Route path="/routes" element={<RoutesPage />} />
-        <Route path="/favorites" element={<FavoritesPage />} />
-        <Route path="/my-places" element={<MyPlacesPage />} />
-      </Routes>
+      {/* Active Page Content (secondary routes code-split via Suspense) */}
+      <Suspense fallback={<div className="flex-1 bg-background" />}>
+        <Routes>
+          <Route path="/" element={<MapPage />} />
+          <Route path="/afisha" element={<AfishaPage />} />
+          <Route path="/routes" element={<RoutesPage />} />
+          <Route path="/favorites" element={<FavoritesPage />} />
+          <Route path="/my-places" element={<MyPlacesPage />} />
+        </Routes>
+      </Suspense>
 
-      {/* 21st.dev Liquid Glass Bottom Navigation Dock (#44972) */}
+      {/* 21st.dev Liquid Glass Bottom Navigation Dock (distortion=0 for smooth low-end GPU FPS) */}
       <LiquidGlassTabBar
         items={dockItems}
         activeId={activeDockId}
@@ -385,10 +420,10 @@ function Shell({
         accent={isHistory ? "#B54A35" : "#2F8F6F"}
         onAccent="#FFFFFF"
         glass={{
-          blur: 16,
-          opacity: 0.78,
-          saturation: 1.55,
-          distortion: 14,
+          blur: 10,
+          opacity: 0.84,
+          saturation: 1.4,
+          distortion: 0,
           tint: isHistory ? "#FFFCF5" : "#FFFFFF",
         }}
         onNavigate={(item, event) => {

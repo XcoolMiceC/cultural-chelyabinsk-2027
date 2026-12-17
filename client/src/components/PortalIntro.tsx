@@ -134,8 +134,9 @@ export function PortalIntro({ replayToken, onDismissed }: PortalIntroProps) {
         className="relative flex h-full w-1/2 flex-col justify-between overflow-hidden bg-[#2E251E] p-6 text-[#FFFCF5] sm:p-10"
       >
         <img
-          src={`${import.meta.env.BASE_URL}images/theatre-history.png`}
+          src={`${import.meta.env.BASE_URL}images/theatre-history.webp`}
           alt="Народный дом, Челябинск 1903"
+          decoding="async"
           className="pointer-events-none absolute inset-0 size-full object-cover opacity-50 sepia-[0.55] contrast-[1.06] scale-[1.03]"
         />
         <div
@@ -166,8 +167,9 @@ export function PortalIntro({ replayToken, onDismissed }: PortalIntroProps) {
         className="relative flex h-full w-1/2 flex-col justify-between overflow-hidden bg-[#031A29] p-6 text-[#F7F5F0] sm:p-10"
       >
         <img
-          src={`${import.meta.env.BASE_URL}images/theatre-today.png`}
+          src={`${import.meta.env.BASE_URL}images/theatre-today.webp`}
           alt="Молодёжный театр, Челябинск 2027"
+          decoding="async"
           className="pointer-events-none absolute inset-0 size-full object-cover opacity-55 contrast-[1.04] scale-[1.03]"
         />
         <div
@@ -216,7 +218,7 @@ export function PortalIntro({ replayToken, onDismissed }: PortalIntroProps) {
         ref={centerRef}
         className="pointer-events-none absolute inset-0 z-30 flex flex-col items-center justify-center px-5 text-center"
       >
-        <div className="pointer-events-auto flex w-full max-w-3xl flex-col items-center rounded-3xl border border-white/20 bg-[#031A29]/55 px-6 py-8 shadow-[0_32px_80px_-20px_rgba(0,0,0,0.65)] backdrop-blur-xl sm:px-10 sm:py-11">
+        <div className="pointer-events-auto flex w-full max-w-3xl flex-col items-center rounded-3xl border border-white/20 bg-[#031A29]/62 px-6 py-8 shadow-[0_32px_80px_-20px_rgba(0,0,0,0.65)] backdrop-blur-md sm:px-10 sm:py-11">
           <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3.5 py-1 font-mono text-[11px] font-medium tracking-[0.18em] text-[#F7F5F0] uppercase">
             <Compass className="size-3.5 text-[#58C49E]" aria-hidden="true" />
             <span>Культурная столица России · 2027</span>

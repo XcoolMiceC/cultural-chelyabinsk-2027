@@ -264,7 +264,7 @@ export function StaggeredMenu() {
         <button
           type="button"
           onClick={() => navigateTo("map")}
-          className="pointer-events-auto group inline-flex cursor-pointer items-center gap-2.5 rounded-full border border-border bg-card/88 py-1.5 pr-3.5 pl-2 text-left shadow-[0_12px_30px_-10px_rgba(3,26,41,0.24)] backdrop-blur-xl transition-colors hover:border-foreground/40"
+          className="pointer-events-auto group inline-flex cursor-pointer items-center gap-2.5 rounded-full border border-border bg-card/92 py-1.5 pr-3.5 pl-2 text-left shadow-[0_12px_30px_-10px_rgba(3,26,41,0.24)] backdrop-blur-[8px] transition-colors hover:border-foreground/40"
         >
           <span
             className="grid size-8 shrink-0 place-items-center rounded-full text-white shadow-sm transition-colors duration-300"
@@ -289,7 +289,7 @@ export function StaggeredMenu() {
           type="button"
           onClick={() => openPlaceModal(null)}
           title="Добавить свою метку на карту"
-          className="pointer-events-auto hidden cursor-pointer items-center gap-1.5 rounded-full border border-border bg-card/88 px-3.5 py-2.5 text-xs font-semibold text-foreground shadow-[0_12px_28px_-10px_rgba(3,26,41,0.22)] backdrop-blur-xl transition-colors hover:border-foreground/50 hover:bg-card sm:inline-flex"
+          className="pointer-events-auto hidden cursor-pointer items-center gap-1.5 rounded-full border border-border bg-card/92 px-3.5 py-2.5 text-xs font-semibold text-foreground shadow-[0_12px_28px_-10px_rgba(3,26,41,0.22)] backdrop-blur-[8px] transition-colors hover:border-foreground/50 hover:bg-card sm:inline-flex"
         >
           <MapPinPlus className="size-3.5 text-[var(--accent)]" aria-hidden="true" />
           <span>Поставить метку</span>

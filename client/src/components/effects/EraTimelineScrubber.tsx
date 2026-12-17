@@ -36,7 +36,7 @@ export function EraTimelineScrubber({
       role="tablist"
       aria-label="Шкала десятилетий Челябинска"
       className={cn(
-        "pointer-events-auto inline-flex items-center gap-1 rounded-full border border-border bg-card/88 p-1.5 shadow-[0_14px_36px_-10px_rgba(3,26,41,0.28)] backdrop-blur-xl",
+        "pointer-events-auto inline-flex items-center gap-1 rounded-full border border-border bg-card/92 p-1.5 shadow-[0_14px_36px_-10px_rgba(3,26,41,0.28)] backdrop-blur-[8px]",
         className
       )}
     >

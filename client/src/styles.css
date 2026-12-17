@@ -188,34 +188,26 @@
   transition: background-color 450ms ease, color 450ms ease;
 }
 
-/* Subtle archival film grain & vignette active only in History era */
+/* Lightweight archival vignette active only in History era (zero repeating-radial GPU overhead) */
 .archive-grain-overlay {
   pointer-events: none;
   position: fixed;
   inset: 0;
   z-index: 22;
-  opacity: 0;
-  transition: opacity 550ms ease;
-  background-image:
-    radial-gradient(ellipse at center, transparent 52%, rgba(74, 52, 34, 0.22) 100%),
-    repeating-radial-gradient(circle at 18% 32%, rgba(74, 63, 53, 0.035) 0, rgba(74, 63, 53, 0.035) 1px, transparent 1px, transparent 4px);
+  background-image: radial-gradient(ellipse at center, transparent 54%, rgba(74, 52, 34, 0.2) 100%);
 }
 
-[data-era="history"] .archive-grain-overlay {
-  opacity: 1;
-}
-
-/* Circular Time-Wave Ripple when toggling eras */
+/* Circular Time-Wave Ripple — 100% GPU-composited transform: scale() instead of clip-path repaint */
 @keyframes era-wave-expand {
   0% {
-    clip-path: circle(0% at var(--wave-x, 50%) var(--wave-y, 90%));
-    opacity: 0.42;
+    transform: translate3d(-50%, -50%, 0) scale(0.01);
+    opacity: 0.44;
   }
   70% {
     opacity: 0.16;
   }
   100% {
-    clip-path: circle(155% at var(--wave-x, 50%) var(--wave-y, 90%));
+    transform: translate3d(-50%, -50%, 0) scale(1);
     opacity: 0;
   }
 }
@@ -223,22 +215,27 @@
 .era-wave-ripple {
   pointer-events: none;
   position: fixed;
-  inset: 0;
+  left: var(--wave-x, 50%);
+  top: var(--wave-y, 86%);
+  width: 260vmax;
+  height: 260vmax;
+  border-radius: 50%;
   z-index: 80;
-  animation: era-wave-expand 720ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: transform, opacity;
+  animation: era-wave-expand 660ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
-/* Yandex Maps container atmospheric filter transitions */
+/* Yandex Maps container — isolated paint containment & single-stage archival sepia without costly filter animation */
 .map-canvas-wrap {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
-  transition: filter 600ms cubic-bezier(0.22, 1, 0.36, 1);
+  contain: layout paint;
 }
 
 [data-era="history"] .map-canvas-wrap {
-  filter: sepia(0.46) contrast(0.96) saturate(0.78) brightness(0.97) hue-rotate(-8deg);
+  filter: sepia(0.45) saturate(0.84);
 }
 
 /* Subtle marker pulse ring */

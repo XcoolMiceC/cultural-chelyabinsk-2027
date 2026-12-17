@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import {
   Map,
   ObjectManager,
@@ -38,7 +38,10 @@ import {
 } from "@/components/effects/EraTimelineScrubber";
 import { GradualBlur } from "@/components/effects/GradualBlur";
 import { ScrollJourneyLine } from "@/components/effects/ScrollJourneyLine";
-import { StoryDrawer } from "@/components/StoryDrawer";
+
+const StoryDrawer = lazy(() =>
+  import("@/components/StoryDrawer").then((m) => ({ default: m.StoryDrawer }))
+);
 
 type SheetMode = "collapsed" | "list" | "detail";
 
@@ -75,10 +78,11 @@ export function MapPage() {
   const [routeOpen, setRouteOpen] = useState(false);
   const [route, setRoute] = useState<CulturalRoute | null>(null);
   const [storyOpen, setStoryOpen] = useState(false);
+  const [storyMounted, setStoryMounted] = useState(false);
   const [sheetMode, setSheetMode] = useState<SheetMode>("collapsed");
   const [heartBurstId, setHeartBurstId] = useState<string | null>(null);
-  const [mapCenter, setMapCenter] = useState<[number, number]>(INITIAL_CENTER);
 
+  const coordsTextRef = useRef<HTMLSpanElement>(null);
   const routeScrollRef = useRef<HTMLDivElement>(null);
 
   const currentPlace = useMemo(
@@ -124,22 +128,30 @@ export function MapPage() {
   useEffect(() => {
     if (focusPlace && mapInstance) {
       mapInstance.setCenter(focusPlace.coords, 16, { duration: 400 });
-      setMapCenter(focusPlace.coords);
+      if (coordsTextRef.current) {
+        coordsTextRef.current.textContent = `${focusPlace.coords[0].toFixed(4)}° N · ${focusPlace.coords[1].toFixed(4)}° E`;
+      }
       setFocusPlace(null);
     }
   }, [focusPlace, mapInstance, setFocusPlace]);
 
-  // Track live map coordinates on boundschange
+  // Update map coordinates HUD directly via ref (zero React re-renders during drag/zoom!)
   useEffect(() => {
     if (!mapInstance) return;
+    let rafId = 0;
     const onBoundsChange = () => {
-      const c = mapInstance.getCenter();
-      if (Array.isArray(c) && c.length >= 2) {
-        setMapCenter([c[0], c[1]]);
-      }
+      if (rafId) return;
+      rafId = requestAnimationFrame(() => {
+        rafId = 0;
+        const c = mapInstance.getCenter();
+        if (Array.isArray(c) && c.length >= 2 && coordsTextRef.current) {
+          coordsTextRef.current.textContent = `${c[0].toFixed(4)}° N · ${c[1].toFixed(4)}° E`;
+        }
+      });
     };
     mapInstance.events.add("boundschange", onBoundsChange);
     return () => {
+      if (rafId) cancelAnimationFrame(rafId);
       mapInstance.events.remove("boundschange", onBoundsChange);
     };
   }, [mapInstance]);
@@ -307,13 +319,16 @@ export function MapPage() {
 
       {/* 2. Top-Center Coordinates & Active Era Telemetry Pill (Desktop) */}
       <div className="pointer-events-none fixed top-4 left-1/2 z-30 hidden -translate-x-1/2 items-center gap-2 lg:flex">
-        <div className="pointer-events-auto flex items-center gap-2.5 rounded-full border border-border bg-card/85 px-4 py-2 shadow-[0_10px_28px_-10px_rgba(3,26,41,0.2)] backdrop-blur-xl">
+        <div className="pointer-events-auto flex items-center gap-2.5 rounded-full border border-border bg-card/92 px-4 py-2 shadow-[0_10px_28px_-10px_rgba(3,26,41,0.2)] backdrop-blur-[8px]">
           <span
             className="inline-block size-2 rounded-full transition-colors duration-300"
             style={{ backgroundColor: isHistory ? "#B54A35" : "#2F8F6F" }}
           />
-          <span className="font-mono text-[11px] font-semibold tracking-wider text-foreground tabular-nums">
-            {mapCenter[0].toFixed(4)}° N · {mapCenter[1].toFixed(4)}° E
+          <span
+            ref={coordsTextRef}
+            className="font-mono text-[11px] font-semibold tracking-wider text-foreground tabular-nums"
+          >
+            {INITIAL_CENTER[0].toFixed(4)}° N · {INITIAL_CENTER[1].toFixed(4)}° E
           </span>
           <span className="h-3 w-px bg-border" aria-hidden="true" />
           <span className="font-mono text-[10px] font-medium tracking-[0.12em] text-muted-foreground uppercase">
@@ -334,7 +349,7 @@ export function MapPage() {
               exit={{ opacity: 0, x: -16 }}
               transition={{ duration: reduced ? 0 : 0.22 }}
               onClick={() => setSidebarCollapsed(false)}
-              className="pointer-events-auto inline-flex h-11 cursor-pointer items-center gap-2 self-start rounded-full border border-border bg-card/90 px-4 text-xs font-bold text-foreground shadow-lg backdrop-blur-xl transition-colors hover:border-foreground/50"
+              className="pointer-events-auto inline-flex h-11 cursor-pointer items-center gap-2 self-start rounded-full border border-border bg-card/94 px-4 text-xs font-bold text-foreground shadow-lg backdrop-blur-[8px] transition-colors hover:border-foreground/50"
             >
               <PanelLeftOpen className="size-4 text-[var(--accent)]" aria-hidden="true" />
               <span>Список мест ({displayedPlaces.length})</span>
@@ -347,7 +362,7 @@ export function MapPage() {
               exit={reduced ? { opacity: 0 } : { opacity: 0, x: -24 }}
               transition={{ duration: reduced ? 0 : 0.28, ease: [0.16, 1, 0.3, 1] }}
               aria-label="Поиск и список культурных мест"
-              className="pointer-events-auto flex w-[332px] flex-col overflow-hidden rounded-3xl border border-border bg-card/88 shadow-[0_24px_56px_-18px_rgba(3,26,41,0.28)] backdrop-blur-xl"
+              className="pointer-events-auto flex w-[332px] flex-col overflow-hidden rounded-3xl border border-border bg-card/94 shadow-[0_24px_56px_-18px_rgba(3,26,41,0.28)] backdrop-blur-[8px] [contain:layout_paint]"
             >
               {/* Search & Collapse Header */}
               <div className="flex items-center gap-2 border-b border-border/80 p-3.5">
@@ -530,7 +545,7 @@ export function MapPage() {
             exit={reduced ? { opacity: 0 } : { opacity: 0, x: 20, scale: 0.98 }}
             transition={{ duration: reduced ? 0 : 0.28, ease: [0.16, 1, 0.3, 1] }}
             aria-label={currentPlace.title}
-            className="fixed top-[74px] right-4 z-30 hidden max-h-[calc(100dvh-228px)] w-[372px] flex-col overflow-hidden rounded-3xl border border-border bg-card/92 shadow-[0_26px_60px_-16px_rgba(3,26,41,0.32)] backdrop-blur-xl md:flex"
+            className="fixed top-[74px] right-4 z-30 hidden max-h-[calc(100dvh-228px)] w-[372px] flex-col overflow-hidden rounded-3xl border border-border bg-card/95 shadow-[0_26px_60px_-16px_rgba(3,26,41,0.32)] backdrop-blur-[8px] [contain:layout_paint] md:flex"
           >
             {/* Era Switcher Tabs + Close */}
             <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border/70 px-3.5 py-2.5">
@@ -659,7 +674,7 @@ export function MapPage() {
               <div className="mt-4 flex items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => setStoryOpen(true)}
+                  onClick={() => { setStoryMounted(true); setStoryOpen(true); }}
                   className="inline-flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-full px-4 py-2.5 text-xs font-bold text-white shadow-sm transition-[opacity,transform] hover:opacity-92 active:scale-[0.98]"
                   style={{
                     backgroundColor: isHistory ? "#B54A35" : "#2F8F6F",
@@ -714,7 +729,7 @@ export function MapPage() {
             exit={reduced ? { opacity: 0 } : { opacity: 0, x: 28 }}
             transition={{ duration: reduced ? 0 : 0.28, ease: [0.16, 1, 0.3, 1] }}
             aria-label="Матрица культурного маршрута"
-            className="fixed top-[74px] right-3 bottom-[100px] z-40 flex w-[min(392px,calc(100vw-24px))] flex-col overflow-hidden rounded-3xl border border-border bg-card/94 shadow-2xl backdrop-blur-xl sm:right-4"
+            className="fixed top-[74px] right-3 bottom-[100px] z-40 flex w-[min(392px,calc(100vw-24px))] flex-col overflow-hidden rounded-3xl border border-border bg-card/96 shadow-2xl backdrop-blur-[8px] [contain:layout_paint] sm:right-4"
           >
             <div className="flex shrink-0 items-start justify-between gap-3 border-b border-border p-4">
               <div>
@@ -820,7 +835,7 @@ export function MapPage() {
             }
           }}
           aria-label="Мобильная панель мест на карте"
-          className="pointer-events-auto flex flex-col overflow-hidden rounded-3xl border border-border bg-card/94 shadow-[0_20px_50px_-14px_rgba(3,26,41,0.36)] backdrop-blur-xl"
+          className="pointer-events-auto flex flex-col overflow-hidden rounded-3xl border border-border bg-card/95 shadow-[0_20px_50px_-14px_rgba(3,26,41,0.36)] backdrop-blur-[8px] [contain:layout_paint]"
         >
           {/* Tactile Grab Handle + Summary Header */}
           <div className="flex flex-col items-center px-3.5 pt-2 pb-2.5">
@@ -1001,7 +1016,7 @@ export function MapPage() {
                     <div className="flex items-center gap-2">
                       <button
                         type="button"
-                        onClick={() => setStoryOpen(true)}
+                        onClick={() => { setStoryMounted(true); setStoryOpen(true); }}
                         className="inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-full px-4 py-2.5 text-xs font-bold text-white"
                         style={{
                           backgroundColor: isHistory ? "#B54A35" : "#2F8F6F",
@@ -1124,12 +1139,16 @@ export function MapPage() {
         </motion.section>
       </div>
 
-      {/* 8. Editorial Story-Drawer ("Читать историю") */}
-      <StoryDrawer
-        place={currentPlace}
-        open={storyOpen}
-        onClose={() => setStoryOpen(false)}
-      />
+      {/* 8. Lazy-loaded Editorial Story-Drawer ("Читать историю") */}
+      {storyMounted && (
+        <Suspense fallback={null}>
+          <StoryDrawer
+            place={currentPlace}
+            open={storyOpen}
+            onClose={() => setStoryOpen(false)}
+          />
+        </Suspense>
+      )}
     </main>
   );
 }

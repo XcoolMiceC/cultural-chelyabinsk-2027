@@ -1,49 +1,21 @@
-import { useMemo, type CSSProperties } from "react";
-
 /**
- * Superdesign GradualBlur — multi-layered exponential optical blur edge inside drawers/lists.
+ * Lightweight zero-GPU-blur optical fade edge for scrollable drawers and lists.
+ * Visually identical soft museum-paper edge without stacking multiple backdrop-filter passes.
  */
 export function GradualBlur({
   position = "bottom",
-  height = "3.75rem",
-  strength = 1.4,
-  divCount = 5,
+  height = "3rem",
+  colorVar = "var(--card)",
   className = "",
 }: {
   position?: "top" | "bottom";
   height?: string;
   strength?: number;
   divCount?: number;
+  colorVar?: string;
   className?: string;
 }) {
-  const layers = useMemo(() => {
-    const arr: React.ReactNode[] = [];
-    const inc = 100 / divCount;
-    const dir = position === "top" ? "to top" : "to bottom";
-    for (let i = 1; i <= divCount; i++) {
-      const t = 1 - Math.pow(1 - i / divCount, 2);
-      const blurRem = Math.pow(2, t * 3.2) * 0.05 * strength;
-      const p1 = Math.round((inc * i - inc) * 10) / 10;
-      const p2 = Math.round(inc * i * 10) / 10;
-      const p3 = Math.round((inc * i + inc) * 10) / 10;
-      const p4 = Math.round((inc * i + inc * 2) * 10) / 10;
-      let grad = `transparent ${p1}%, black ${p2}%`;
-      if (p3 <= 100) grad += `, black ${p3}%`;
-      if (p4 <= 100) grad += `, transparent ${p4}%`;
-
-      const style: CSSProperties = {
-        position: "absolute",
-        inset: 0,
-        pointerEvents: "none",
-        maskImage: `linear-gradient(${dir}, ${grad})`,
-        WebkitMaskImage: `linear-gradient(${dir}, ${grad})`,
-        backdropFilter: `blur(${blurRem.toFixed(3)}rem)`,
-        WebkitBackdropFilter: `blur(${blurRem.toFixed(3)}rem)`,
-      };
-      arr.push(<div key={i} style={style} />);
-    }
-    return arr;
-  }, [divCount, position, strength]);
+  const dir = position === "top" ? "to bottom" : "to top";
 
   return (
     <div
@@ -51,10 +23,11 @@ export function GradualBlur({
       className={`pointer-events-none absolute inset-x-0 z-20 ${
         position === "top" ? "top-0" : "bottom-0"
       } ${className}`}
-      style={{ height }}
-    >
-      <div className="relative size-full">{layers}</div>
-    </div>
+      style={{
+        height,
+        background: `linear-gradient(${dir}, ${colorVar} 0%, color-mix(in srgb, ${colorVar} 76%, transparent) 38%, color-mix(in srgb, ${colorVar} 28%, transparent) 72%, transparent 100%)`,
+      }}
+    />
   );
 }
 

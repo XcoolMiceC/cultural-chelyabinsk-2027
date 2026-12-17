@@ -34,8 +34,8 @@ const systemPlaces = [
     address: 'ул. Кирова, 116',
     coords: [55.1644, 61.4026],
     images: {
-      today: '/images/theatre-today.png',
-      history: '/images/theatre-history.png'
+      today: '/images/theatre-today.webp',
+      history: '/images/theatre-history.webp'
     },
     today: {
       badge: '2027 · Афиша',

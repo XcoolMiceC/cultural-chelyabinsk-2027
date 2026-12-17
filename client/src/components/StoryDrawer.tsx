@@ -394,7 +394,7 @@ export function StoryDrawer({ place, open, onClose }: StoryDrawerProps) {
               </div>
             </div>
 
-            <GradualBlur position="bottom" height="3.25rem" strength={1.3} />
+            <GradualBlur position="bottom" height="3.25rem" colorVar="var(--background)" />
           </motion.aside>
         </div>
       )}
