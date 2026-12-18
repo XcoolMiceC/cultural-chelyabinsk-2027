@@ -41,6 +41,8 @@ export function StaggeredMenu() {
 
   const [open, setOpen] = useState(false);
   const [drawerVisible, setDrawerVisible] = useState(false);
+  const [accountOpen, setAccountOpen] = useState(false);
+  const accountMenuRef = useRef<HTMLDivElement>(null);
   const openRef = useRef(false);
   const busyRef = useRef(false);
 
@@ -243,9 +245,28 @@ export function StaggeredMenu() {
     return () => window.removeEventListener("keydown", onKey);
   }, [open, closeMenu]);
 
+  useEffect(() => {
+    if (!accountOpen) return;
+    const onPointerDown = (e: PointerEvent) => {
+      if (accountMenuRef.current && !accountMenuRef.current.contains(e.target as Node)) {
+        setAccountOpen(false);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setAccountOpen(false);
+    };
+    window.addEventListener("pointerdown", onPointerDown);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("pointerdown", onPointerDown);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [accountOpen]);
+
   const handleLogout = async () => {
     await api.auth.logout();
     setUser(null);
+    setAccountOpen(false);
     closeMenu();
     showToast("Вы вышли из аккаунта");
   };
@@ -253,6 +274,7 @@ export function StaggeredMenu() {
   const handleLogoutAll = async () => {
     await api.auth.logoutAll();
     setUser(null);
+    setAccountOpen(false);
     closeMenu();
     showToast("Все активные JWT-сессии завершены");
   };
@@ -350,7 +372,7 @@ export function StaggeredMenu() {
           })}
         </nav>
 
-        {/* Right: Quick Add Pin + Admin badge (desktop) + StaggeredMenu Trigger */}
+        {/* Right: Quick Add Pin + Desktop Account Control (lg+) / Mobile Menu Trigger (< lg) */}
         <div className="flex shrink-0 items-center gap-2">
           <button
             type="button"
@@ -363,24 +385,121 @@ export function StaggeredMenu() {
             <span className="hidden xl:inline">Поставить метку</span>
           </button>
 
-          {isStaff && (
-            <a
-              href="/admin"
-              title="Панель администратора"
-              className="pointer-events-auto hidden items-center gap-1.5 rounded-full border border-border bg-card/94 px-3 py-2.5 text-xs font-bold text-foreground no-underline shadow-[0_12px_28px_-10px_rgba(3,26,41,0.2)] backdrop-blur-[8px] transition-colors hover:border-foreground/50 md:inline-flex"
-            >
-              <Shield className="size-3.5 text-[var(--accent)]" aria-hidden="true" />
-              <span className="hidden xl:inline">Админка</span>
-            </a>
-          )}
+          {/* Desktop Auth / Profile Pill (visible only on PC lg+, replacing redundant Menu button) */}
+          <div ref={accountMenuRef} className="pointer-events-auto relative hidden lg:block">
+            {user ? (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setAccountOpen((v) => !v)}
+                  aria-expanded={accountOpen}
+                  aria-haspopup="menu"
+                  className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-white/15 bg-primary py-1.5 pr-3.5 pl-2 text-xs font-bold text-primary-foreground shadow-[0_12px_28px_-10px_rgba(3,26,41,0.35)] transition-opacity hover:opacity-92"
+                >
+                  <span
+                    className="grid size-6 shrink-0 place-items-center rounded-full text-[11px] font-bold text-white uppercase"
+                    style={{ backgroundColor: accentBg }}
+                  >
+                    {user.name.slice(0, 1)}
+                  </span>
+                  <span className="max-w-[110px] truncate">{user.name}</span>
+                </button>
 
+                {accountOpen && (
+                  <div
+                    role="menu"
+                    className="absolute top-[calc(100%+8px)] right-0 z-50 w-64 rounded-2xl border border-border bg-card p-3 text-foreground shadow-2xl"
+                  >
+                    <div className="border-b border-border pb-2.5">
+                      <div className="truncate text-sm font-bold text-foreground">
+                        {user.name}
+                      </div>
+                      <div className="truncate font-mono text-[11px] text-muted-foreground">
+                        {user.email}
+                      </div>
+                      <div className="mt-1.5 flex items-center gap-1.5 font-mono text-[10px] text-muted-foreground">
+                        <ShieldCheck className="size-3.5 text-[#2F8F6F]" aria-hidden="true" />
+                        <span>JWT + HttpOnly Cookie</span>
+                      </div>
+                    </div>
+
+                    <div className="mt-2 flex flex-col gap-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAccountOpen(false);
+                          navigateTo("my-places");
+                        }}
+                        className="flex w-full cursor-pointer items-center gap-2 rounded-xl px-3 py-2 text-left text-xs font-semibold text-foreground transition-colors hover:bg-muted"
+                      >
+                        <Bookmark className="size-3.5 text-[var(--accent)]" aria-hidden="true" />
+                        <span>Мои метки</span>
+                      </button>
+
+                      {isStaff && (
+                        <a
+                          href="/admin"
+                          onClick={() => setAccountOpen(false)}
+                          className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold text-foreground no-underline transition-colors hover:bg-muted"
+                        >
+                          <Shield className="size-3.5 text-[var(--accent)]" aria-hidden="true" />
+                          <span>Панель администратора</span>
+                        </a>
+                      )}
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAccountOpen(false);
+                          replayPortal();
+                        }}
+                        className="flex w-full cursor-pointer items-center gap-2 rounded-xl px-3 py-2 text-left text-xs font-semibold text-foreground transition-colors hover:bg-muted"
+                      >
+                        <Sparkles className="size-3.5 text-[var(--sepia)]" aria-hidden="true" />
+                        <span>Показать портал входа</span>
+                      </button>
+                    </div>
+
+                    <div className="mt-2 grid grid-cols-2 gap-1.5 border-t border-border pt-2.5">
+                      <button
+                        type="button"
+                        onClick={handleLogout}
+                        className="inline-flex cursor-pointer items-center justify-center gap-1 rounded-xl border border-border bg-muted/70 px-2.5 py-1.5 text-[11px] font-semibold text-foreground hover:border-foreground/40"
+                      >
+                        <LogOut className="size-3" aria-hidden="true" />
+                        <span>Выйти</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleLogoutAll}
+                        className="inline-flex cursor-pointer items-center justify-center rounded-xl border border-[#B54A35]/30 bg-[#B54A35]/8 px-2.5 py-1.5 text-[11px] font-semibold text-[#9A3927] hover:bg-[#B54A35]/15"
+                      >
+                        Все устройства
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </>
+            ) : (
+              <button
+                type="button"
+                onClick={() => openAuthModal("login")}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-white/15 bg-primary px-4 py-2.5 text-xs font-bold text-primary-foreground shadow-[0_12px_28px_-10px_rgba(3,26,41,0.35)] transition-opacity hover:opacity-92"
+              >
+                <LogIn className="size-3.5" aria-hidden="true" />
+                <span>Войти</span>
+              </button>
+            )}
+          </div>
+
+          {/* Mobile & Tablet StaggeredMenu Trigger (< 1024px only; hidden on PC) */}
           <button
             type="button"
             onClick={toggleMenu}
             aria-expanded={open}
             aria-controls="staggered-menu-drawer"
             aria-label={open ? "Закрыть меню" : "Открыть меню"}
-            className="pointer-events-auto inline-flex cursor-pointer items-center gap-2 rounded-full border border-white/15 bg-primary px-3.5 py-2.5 text-primary-foreground shadow-[0_14px_32px_-8px_rgba(3,26,41,0.4)] transition-transform active:scale-95 sm:gap-2.5 sm:px-4"
+            className="pointer-events-auto inline-flex cursor-pointer items-center gap-2 rounded-full border border-white/15 bg-primary px-3.5 py-2.5 text-primary-foreground shadow-[0_14px_32px_-8px_rgba(3,26,41,0.4)] transition-transform active:scale-95 sm:gap-2.5 sm:px-4 lg:hidden"
           >
             {/* Exact 16px height clip matching each 16px span -> zero text peeking */}
             <span className="relative block h-4 overflow-hidden text-[11px] font-bold tracking-[0.12em] uppercase">
