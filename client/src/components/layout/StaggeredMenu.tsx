@@ -3,7 +3,6 @@ import gsap from "gsap";
 import {
   Calendar,
   Clock,
-  Compass,
   Heart,
   LogIn,
   LogOut,
@@ -266,11 +265,12 @@ export function StaggeredMenu() {
           onClick={() => navigateTo("map")}
           className="pointer-events-auto group inline-flex cursor-pointer items-center gap-2.5 rounded-full border border-border bg-card/92 py-1.5 pr-3.5 pl-2 text-left shadow-[0_12px_30px_-10px_rgba(3,26,41,0.24)] backdrop-blur-[8px] transition-colors hover:border-foreground/40"
         >
-          <span
-            className="grid size-8 shrink-0 place-items-center rounded-full text-white shadow-sm transition-colors duration-300"
-            style={{ backgroundColor: isHistory ? "#B54A35" : "#2F8F6F" }}
-          >
-            <Compass className="size-4" aria-hidden="true" />
+          <span className="grid size-9 shrink-0 place-items-center overflow-hidden rounded-full border border-border/80 bg-[#FFFCF5] p-1 shadow-xs">
+            <img
+              src={`${import.meta.env.BASE_URL}images/logo.webp`}
+              alt=""
+              className="size-full object-contain"
+            />
           </span>
           <span className="flex flex-col leading-tight">
             <span className="font-display text-[17px] font-bold tracking-tight text-foreground sm:text-[18px]">

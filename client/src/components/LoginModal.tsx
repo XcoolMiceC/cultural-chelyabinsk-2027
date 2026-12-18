@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { motion, useReducedMotion } from "motion/react";
-import { Compass, Loader2, Lock, Mail, User as UserIcon, X } from "lucide-react";
+import { Loader2, Lock, Mail, User as UserIcon, X } from "lucide-react";
 import { api } from "@/api";
 import type { User } from "@/types";
 
@@ -89,8 +89,12 @@ export function LoginModal({ type, onClose, onSuccess, onSwitch }: Props) {
       >
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-3">
-            <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-primary text-primary-foreground">
-              <Compass className="size-5" aria-hidden="true" />
+            <span className="grid size-11 shrink-0 place-items-center rounded-2xl border border-border bg-[#FFFCF5] p-1.5 shadow-xs">
+              <img
+                src={`${import.meta.env.BASE_URL}images/logo.webp`}
+                alt=""
+                className="size-full object-contain"
+              />
             </span>
             <div>
               <div className="font-mono text-[10px] font-semibold tracking-[0.14em] text-muted-foreground uppercase">

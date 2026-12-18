@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import gsap from "gsap";
-import { ArrowRight, Compass, X } from "lucide-react";
+import { ArrowRight, X } from "lucide-react";
 import { TextPressure } from "@/components/effects/TextPressure";
 import { TextBlurReveal } from "@/components/effects/TextBlurReveal";
 
-const PORTAL_STORAGE_KEY = "chelyabinsk-portal-seen-v2";
+const PORTAL_STORAGE_KEY = "chelyabinsk-portal-seen-v3";
 
 interface PortalIntroProps {
   replayToken: number;
@@ -128,60 +128,60 @@ export function PortalIntro({ replayToken, onDismissed }: PortalIntroProps) {
       aria-label="Вход на интерактивную карту «Культурный Челябинск 2027»"
       className="fixed inset-0 z-[95] flex overflow-hidden"
     >
-      {/* Left Door: 1903 · Vintage Paper Archival Heritage */}
+      {/* Left Door: Archival Chelyabinsk Panorama ("Было") */}
       <div
         ref={leftDoorRef}
         className="relative flex h-full w-1/2 flex-col justify-between overflow-hidden bg-[#2E251E] p-6 text-[#FFFCF5] sm:p-10"
       >
         <img
-          src={`${import.meta.env.BASE_URL}images/theatre-history.webp`}
-          alt="Народный дом, Челябинск 1903"
+          src={`${import.meta.env.BASE_URL}images/portal-history.webp`}
+          alt="Историческая панорама Челябинска начала XX века"
           decoding="async"
-          className="pointer-events-none absolute inset-0 size-full object-cover opacity-50 sepia-[0.55] contrast-[1.06] scale-[1.03]"
+          className="pointer-events-none absolute inset-0 size-full object-cover object-center opacity-80 sepia-[0.28] contrast-[1.04]"
         />
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-gradient-to-br from-[#2B221A]/85 via-[#4A3F35]/55 to-[#2B221A]/88"
+          className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#251C15]/75 via-[#2E251E]/25 to-[#251C15]/82"
         />
 
         <div className="relative z-10 flex items-center gap-2.5">
           <span className="inline-block size-2 rounded-full bg-[#D9A773]" />
-          <span className="font-mono text-[11px] font-semibold tracking-[0.16em] text-[#F5E6D3] uppercase">
-            Архив · 1903–1990
+          <span className="font-mono text-[11px] font-semibold tracking-[0.16em] text-[#F5E6D3] uppercase drop-shadow-sm">
+            Было · 1903–1990
           </span>
         </div>
 
         <div className="relative z-10 max-w-xs">
-          <div className="font-mono text-[11px] tracking-[0.12em] text-[#E8D5BC]/90 uppercase">
-            Народный дом · ул. Уфимская
+          <div className="font-mono text-[11px] tracking-[0.12em] text-[#F5E6D3] uppercase drop-shadow-sm">
+            Старый Челябинск · панорама города
           </div>
-          <p className="mt-2 hidden font-display text-2xl leading-snug font-medium text-[#FFFCF5]/95 md:block">
-            Купеческий Челябинск, первые театры и каменные мосты через Миасс.
+          <p className="mt-2 hidden font-display text-2xl leading-snug font-medium text-[#FFFCF5] drop-shadow-sm md:block">
+            Купеческие особняки, первые храмы и тихие улицы дореволюционного города.
           </p>
         </div>
       </div>
 
-      {/* Right Door: 2027 · 432 Editorial × Sage Cream Contemporary */}
+      {/* Right Door: Contemporary Chelyabinsk Panorama ("Стало") */}
       <div
         ref={rightDoorRef}
         className="relative flex h-full w-1/2 flex-col justify-between overflow-hidden bg-[#031A29] p-6 text-[#F7F5F0] sm:p-10"
       >
         <img
-          src={`${import.meta.env.BASE_URL}images/theatre-today.webp`}
-          alt="Молодёжный театр, Челябинск 2027"
+          src={`${import.meta.env.BASE_URL}images/portal-today.webp`}
+          alt="Современный вечерний Челябинск и Свято-Троицкий храм"
           decoding="async"
-          className="pointer-events-none absolute inset-0 size-full object-cover opacity-55 contrast-[1.04] scale-[1.03]"
+          className="pointer-events-none absolute inset-0 size-full object-cover object-center opacity-85 contrast-[1.03]"
         />
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-gradient-to-bl from-[#031A29]/82 via-[#09293D]/55 to-[#031A29]/88"
+          className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#031A29]/70 via-[#031A29]/18 to-[#031A29]/82"
         />
 
         <div className="relative z-10 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5">
             <span className="inline-block size-2 rounded-full bg-[#2F8F6F]" />
-            <span className="font-mono text-[11px] font-semibold tracking-[0.16em] text-[#D7F0E6] uppercase">
-              Сегодня · 2027
+            <span className="font-mono text-[11px] font-semibold tracking-[0.16em] text-[#D7F0E6] uppercase drop-shadow-sm">
+              Стало · 2027
             </span>
           </div>
 
@@ -189,7 +189,7 @@ export function PortalIntro({ replayToken, onDismissed }: PortalIntroProps) {
             type="button"
             onClick={handleOpenMap}
             aria-label="Пропустить заставку"
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-white/25 bg-black/25 px-3 py-1.5 text-xs font-medium text-white/90 backdrop-blur-md transition-colors hover:border-white/50 hover:bg-black/40"
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-white/25 bg-black/35 px-3 py-1.5 text-xs font-medium text-white/95 backdrop-blur-md transition-colors hover:border-white/50 hover:bg-black/50"
           >
             <span className="hidden sm:inline">Пропустить</span>
             <X className="size-3.5" aria-hidden="true" />
@@ -197,11 +197,11 @@ export function PortalIntro({ replayToken, onDismissed }: PortalIntroProps) {
         </div>
 
         <div className="relative z-10 ml-auto max-w-xs text-right">
-          <div className="font-mono text-[11px] tracking-[0.12em] text-[#BFE5D6]/90 uppercase">
-            Культурная столица · 55.16° N
+          <div className="font-mono text-[11px] tracking-[0.12em] text-[#D7F0E6] uppercase drop-shadow-sm">
+            Культурная столица · 55.17° N
           </div>
-          <p className="mt-2 hidden font-display text-2xl leading-snug font-medium text-[#F7F5F0]/95 md:block">
-            Премьеры, кластер «Кировка», набережная и живая карта горожан.
+          <p className="mt-2 hidden font-display text-2xl leading-snug font-medium text-[#F7F5F0] drop-shadow-sm md:block">
+            Вечерние огни города, набережная Миасса и живая карта горожан.
           </p>
         </div>
       </div>
@@ -218,9 +218,14 @@ export function PortalIntro({ replayToken, onDismissed }: PortalIntroProps) {
         ref={centerRef}
         className="pointer-events-none absolute inset-0 z-30 flex flex-col items-center justify-center px-5 text-center"
       >
-        <div className="pointer-events-auto flex w-full max-w-3xl flex-col items-center rounded-3xl border border-white/20 bg-[#031A29]/62 px-6 py-8 shadow-[0_32px_80px_-20px_rgba(0,0,0,0.65)] backdrop-blur-md sm:px-10 sm:py-11">
-          <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3.5 py-1 font-mono text-[11px] font-medium tracking-[0.18em] text-[#F7F5F0] uppercase">
-            <Compass className="size-3.5 text-[#58C49E]" aria-hidden="true" />
+        <div className="pointer-events-auto flex w-full max-w-3xl flex-col items-center rounded-3xl border border-white/22 bg-[#031A29]/62 px-6 py-7 shadow-[0_32px_80px_-20px_rgba(0,0,0,0.65)] backdrop-blur-md sm:px-10 sm:py-10">
+          <img
+            src={`${import.meta.env.BASE_URL}images/logo.webp`}
+            alt="Логотип проекта «Культурный Челябинск — 2027»"
+            className="mb-3 h-14 w-auto object-contain drop-shadow-[0_6px_18px_rgba(0,0,0,0.45)] sm:h-16"
+          />
+
+          <div className="mb-3.5 inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3.5 py-1 font-mono text-[11px] font-medium tracking-[0.18em] text-[#F7F5F0] uppercase">
             <span>Культурная столица России · 2027</span>
           </div>
 
