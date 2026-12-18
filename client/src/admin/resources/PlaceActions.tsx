@@ -6,12 +6,17 @@ import {
   useRedirect,
   useRecordContext,
   useRefresh,
-  fetchUtils,
 } from 'react-admin';
-import { Button, Dialog, DialogActions, DialogContent, DialogTitle, TextField as MuiTextField } from '@mui/material';
-
-// Approve / reject a pending place. Works both inside a list row
-// (uses useListContext to refresh the table) and on a show page.
+import {
+  Button,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
+  Stack,
+  TextField as MuiTextField,
+} from '@mui/material';
+import { adminHttpClient } from '../dataProvider';
 
 const API = '/api/moderator/queue';
 
@@ -43,7 +48,7 @@ export const ModerationButtons = ({ redirectToList = false }: { redirectToList?:
     e?.stopPropagation();
     setBusy(true);
     try {
-      await fetchUtils.fetchJson(`${API}/${record.id}/approve`, { method: 'POST' });
+      await adminHttpClient(`${API}/${record.id}/approve`, { method: 'POST' });
       done('Метка одобрена и опубликована на карте');
     } catch (err) {
       notify((err as Error).message || 'Ошибка', { type: 'error' });
@@ -56,7 +61,7 @@ export const ModerationButtons = ({ redirectToList = false }: { redirectToList?:
     if (!reason.trim()) return;
     setBusy(true);
     try {
-      await fetchUtils.fetchJson(`${API}/${record.id}/reject`, {
+      await adminHttpClient(`${API}/${record.id}/reject`, {
         method: 'POST',
         body: JSON.stringify({ reason: reason.trim() }),
       });
@@ -72,22 +77,31 @@ export const ModerationButtons = ({ redirectToList = false }: { redirectToList?:
 
   return (
     <>
-      <Button size="small" color="success" variant="contained" disabled={busy} onClick={approve} sx={{ mr: 1 }}>
-        Одобрить
-      </Button>
-      <Button
-        size="small"
-        color="error"
-        variant="outlined"
-        disabled={busy}
-        onClick={(e) => {
-          e.stopPropagation();
-          setRejectOpen(true);
-        }}
+      <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
+        <Button size="small" color="success" variant="contained" disabled={busy} onClick={approve}>
+          Одобрить
+        </Button>
+        <Button
+          size="small"
+          color="error"
+          variant="outlined"
+          disabled={busy}
+          onClick={(e) => {
+            e.stopPropagation();
+            setRejectOpen(true);
+          }}
+        >
+          Отклонить
+        </Button>
+      </Stack>
+
+      <Dialog
+        open={rejectOpen}
+        onClose={() => setRejectOpen(false)}
+        onClick={(e) => e.stopPropagation()}
+        fullWidth
+        maxWidth="sm"
       >
-        Отклонить
-      </Button>
-      <Dialog open={rejectOpen} onClose={() => setRejectOpen(false)} onClick={(e) => e.stopPropagation()} fullWidth maxWidth="sm">
         <DialogTitle>Причина отклонения</DialogTitle>
         <DialogContent>
           <MuiTextField
@@ -112,7 +126,6 @@ export const ModerationButtons = ({ redirectToList = false }: { redirectToList?:
   );
 };
 
-// Toolbar shown above a place card (queue item or any place on show page)
 export const PlaceShowActions = () => {
   const record = useRecordContext();
   const list = useListContext();
@@ -123,8 +136,11 @@ export const PlaceShowActions = () => {
 
   return (
     <TopToolbar>
-      {pending && <ModerationButtons />}
-      <Button onClick={() => redirect('list', list?.resource || 'moderator/queue')} sx={{ ml: 'auto' }}>
+      {pending && <ModerationButtons redirectToList />}
+      <Button
+        onClick={() => redirect('list', list?.resource || 'moderator/queue')}
+        sx={{ ml: 'auto' }}
+      >
         К списку
       </Button>
     </TopToolbar>

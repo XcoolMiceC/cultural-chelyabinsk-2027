@@ -1,4 +1,7 @@
+import { useApp } from '../context';
+
 export function RoutesPage() {
+  const { showPlaceOnMap } = useApp();
   return (
     <div className="page-view" style={{ display: 'block' }}>
       <div className="page-container">
@@ -57,7 +60,7 @@ export function RoutesPage() {
 
               <p className="route-preview-desc">Прогулка по самым атмосферным местам Челябинска: от Кировки до театра. Проведите вечер в культурном центре города, посетите выставку и завершите его в камерном театре.</p>
 
-              <button className="card-action">Открыть маршрут на карте →</button>
+              <button className="card-action" onClick={() => showPlaceOnMap('kirovka')}>Открыть маршрут на карте →</button>
             </div>
 
             <div className="route-stops-preview">

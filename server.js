@@ -5,8 +5,25 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import bcrypt from 'bcryptjs';
 import cookieParser from 'cookie-parser';
-import db, { userDb, userPlacesDb, favoritesDb, statusForSubmission } from './database.js';
-import { generateToken, authMiddleware, optionalAuth, moderatorMiddleware, adminMiddleware } from './auth.js';
+import db, {
+  userDb,
+  userPlacesDb,
+  favoritesDb,
+  refreshTokenDb,
+  statusForSubmission,
+} from './database.js';
+import {
+  ACCESS_TTL_SECONDS,
+  REFRESH_COOKIE_NAME,
+  issueAuthSession,
+  clearAuthCookies,
+  verifyRefreshToken,
+  hashToken,
+  authMiddleware,
+  optionalAuth,
+  moderatorMiddleware,
+  adminMiddleware,
+} from './auth.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -155,10 +172,32 @@ function formatUserPlace(place) {
   };
 }
 
-// Auth Routes
+// Seed a default local admin if no administrator exists yet
+async function ensureInitialAdmin() {
+  if (userDb.countAdmins() > 0) return;
+  const email = process.env.ADMIN_EMAIL || 'admin@chelyabinsk2027.ru';
+  const password = process.env.ADMIN_PASSWORD || 'admin12345';
+  const name = process.env.ADMIN_NAME || 'Администратор портала';
+  const existing = userDb.findByEmail(email);
+  if (existing) {
+    db.prepare("UPDATE users SET role = 'admin' WHERE id = ?").run(existing.id);
+  } else {
+    const hash = await bcrypt.hash(password, 10);
+    userDb.create(email, hash, name, 'admin');
+  }
+  console.log(`🛡️  Создан аккаунт администратора: ${email}`);
+}
+void ensureInitialAdmin();
+
+// Clean up expired/revoked refresh tokens on startup
+refreshTokenDb.pruneExpired();
+
+// Auth Routes (Access JWT + Refresh JWT in HttpOnly cookies + CSRF protection)
 app.post('/api/auth/register', async (req, res) => {
   try {
-    const { email, password, name } = req.body;
+    const email = String(req.body?.email || '').trim().toLowerCase();
+    const password = String(req.body?.password || '');
+    const name = String(req.body?.name || '').trim();
 
     if (!email || !password || !name) {
       return res.status(400).json({ error: 'Все поля обязательны' });
@@ -174,18 +213,15 @@ app.post('/api/auth/register', async (req, res) => {
     }
 
     const hashedPassword = await bcrypt.hash(password, 10);
-    const result = userDb.create(email, hashedPassword, name);
-
-    const token = generateToken(result.lastInsertRowid);
-    res.cookie('auth_token', token, {
-      httpOnly: true,
-      maxAge: 7 * 24 * 60 * 60 * 1000,
-      sameSite: 'strict'
-    });
+    const result = userDb.create(email, hashedPassword, name, 'user');
+    const user = userDb.findById(Number(result.lastInsertRowid));
+    const session = issueAuthSession(req, res, user);
 
     res.json({
       success: true,
-      user: { id: result.lastInsertRowid, email, name }
+      user,
+      accessToken: session.accessToken,
+      expiresIn: session.expiresIn,
     });
   } catch (error) {
     console.error('Registration error:', error);
@@ -195,32 +231,37 @@ app.post('/api/auth/register', async (req, res) => {
 
 app.post('/api/auth/login', async (req, res) => {
   try {
-    const { email, password } = req.body;
+    const email = String(req.body?.email || '').trim().toLowerCase();
+    const password = String(req.body?.password || '');
 
     if (!email || !password) {
       return res.status(400).json({ error: 'Email и пароль обязательны' });
     }
 
-    const user = userDb.findByEmail(email);
-    if (!user) {
+    const userRow = userDb.findByEmail(email);
+    if (!userRow) {
       return res.status(401).json({ error: 'Неверный email или пароль' });
     }
 
-    const isValidPassword = await bcrypt.compare(password, user.password);
+    const isValidPassword = await bcrypt.compare(password, userRow.password);
     if (!isValidPassword) {
       return res.status(401).json({ error: 'Неверный email или пароль' });
     }
 
-    const token = generateToken(user.id);
-    res.cookie('auth_token', token, {
-      httpOnly: true,
-      maxAge: 7 * 24 * 60 * 60 * 1000,
-      sameSite: 'strict'
-    });
+    const user = {
+      id: userRow.id,
+      email: userRow.email,
+      name: userRow.name,
+      role: userRow.role || 'user',
+      created_at: userRow.created_at,
+    };
+    const session = issueAuthSession(req, res, user);
 
     res.json({
       success: true,
-      user: { id: user.id, email: user.email, name: user.name }
+      user,
+      accessToken: session.accessToken,
+      expiresIn: session.expiresIn,
     });
   } catch (error) {
     console.error('Login error:', error);
@@ -228,8 +269,54 @@ app.post('/api/auth/login', async (req, res) => {
   }
 });
 
+// Rotate Refresh JWT cookie -> issue fresh Access + Refresh + CSRF cookies
+app.post('/api/auth/refresh', (req, res) => {
+  const rawRefresh = req.cookies?.[REFRESH_COOKIE_NAME];
+  if (!rawRefresh) {
+    clearAuthCookies(req, res);
+    return res.status(401).json({ error: 'Сессия не найдена', code: 'REFRESH_MISSING' });
+  }
+
+  const decoded = verifyRefreshToken(rawRefresh);
+  const tokenHash = hashToken(rawRefresh);
+  const stored = decoded ? refreshTokenDb.findValidByHash(tokenHash) : null;
+
+  if (!decoded || !stored) {
+    clearAuthCookies(req, res);
+    return res.status(401).json({ error: 'Сессия истекла или была отозвана', code: 'REFRESH_INVALID' });
+  }
+
+  const user = userDb.findById(stored.user_id);
+  if (!user) {
+    refreshTokenDb.revokeByHash(tokenHash);
+    clearAuthCookies(req, res);
+    return res.status(401).json({ error: 'Пользователь не найден' });
+  }
+
+  // Rotate: revoke previous refresh token and issue a fresh pair
+  refreshTokenDb.revokeByHash(tokenHash);
+  const session = issueAuthSession(req, res, user);
+
+  res.json({
+    success: true,
+    user,
+    accessToken: session.accessToken,
+    expiresIn: session.expiresIn,
+  });
+});
+
 app.post('/api/auth/logout', (req, res) => {
-  res.clearCookie('auth_token');
+  const rawRefresh = req.cookies?.[REFRESH_COOKIE_NAME];
+  if (rawRefresh) {
+    refreshTokenDb.revokeByHash(hashToken(rawRefresh));
+  }
+  clearAuthCookies(req, res);
+  res.json({ success: true });
+});
+
+app.post('/api/auth/logout-all', authMiddleware, (req, res) => {
+  refreshTokenDb.revokeAllForUser(req.userId);
+  clearAuthCookies(req, res);
   res.json({ success: true });
 });
 
@@ -238,7 +325,22 @@ app.get('/api/auth/me', authMiddleware, (req, res) => {
   if (!user) {
     return res.status(404).json({ error: 'Пользователь не найден' });
   }
-  res.json({ user });
+  const activeSessions = refreshTokenDb.countActiveForUser(user.id);
+  const tokenExp = req.authToken?.exp ? req.authToken.exp * 1000 : null;
+  res.json({
+    user,
+    session: {
+      authType: 'JWT + HttpOnly Cookies',
+      activeSessions,
+      accessExpiresAt: tokenExp ? new Date(tokenExp).toISOString() : null,
+      accessTtlSeconds: ACCESS_TTL_SECONDS,
+    },
+  });
+});
+
+app.get('/api/auth/sessions', authMiddleware, (req, res) => {
+  const sessions = refreshTokenDb.listActiveForUser(req.userId);
+  res.json({ sessions });
 });
 
 // Places API (system + user places)
@@ -519,6 +621,14 @@ app.put('/api/moderator/places/:id', moderatorMiddleware, (req, res) => {
       return res.status(404).json({ error: 'Метка не найдена' });
     }
 
+    const nextStatus = ['pending', 'approved', 'rejected'].includes(req.body.status)
+      ? req.body.status
+      : undefined;
+    const nextRejectReason =
+      req.body.rejectReason !== undefined
+        ? String(req.body.rejectReason || '').trim() || null
+        : undefined;
+
     const result = userPlacesDb.update(dbId, place.user_id, {
       title,
       shortTitle,
@@ -530,7 +640,9 @@ app.put('/api/moderator/places/:id', moderatorMiddleware, (req, res) => {
       descriptionHistory: descriptionHistory || '',
       isPublic: isPublic || false,
       imageToday: req.body.imageToday || null,
-      imageHistory: req.body.imageHistory || null
+      imageHistory: req.body.imageHistory || null,
+      status: nextStatus,
+      rejectReason: nextRejectReason,
     });
 
     if (result.changes === 0) {
@@ -565,6 +677,50 @@ app.delete('/api/moderator/places/:id', moderatorMiddleware, (req, res) => {
     console.error('Moderator delete place error:', error);
     res.status(500).json({ error: 'Ошибка удаления метки' });
   }
+});
+
+// Moderator/Admin Dashboard KPI & JWT Session Overview
+app.get('/api/admin/stats', moderatorMiddleware, (req, res) => {
+  const placesSummary = db.prepare(`
+    SELECT
+      COUNT(*) AS total,
+      SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END) AS pending,
+      SUM(CASE WHEN status = 'approved' THEN 1 ELSE 0 END) AS approved,
+      SUM(CASE WHEN status = 'rejected' THEN 1 ELSE 0 END) AS rejected,
+      SUM(CASE WHEN is_public = 1 THEN 1 ELSE 0 END) AS publicCount
+    FROM user_places
+  `).get();
+
+  const usersSummary = db.prepare(`
+    SELECT
+      COUNT(*) AS total,
+      SUM(CASE WHEN role = 'admin' THEN 1 ELSE 0 END) AS admins,
+      SUM(CASE WHEN role = 'moderator' THEN 1 ELSE 0 END) AS moderators
+    FROM users
+  `).get();
+
+  const recentPending = userPlacesDb.findPending().slice(0, 6).map(formatUserPlace);
+
+  res.json({
+    places: {
+      total: Number(placesSummary.total || 0),
+      pending: Number(placesSummary.pending || 0),
+      approved: Number(placesSummary.approved || 0),
+      rejected: Number(placesSummary.rejected || 0),
+      publicCount: Number(placesSummary.publicCount || 0),
+      systemCount: systemPlaces.length,
+    },
+    users: {
+      total: Number(usersSummary.total || 0),
+      admins: Number(usersSummary.admins || 0),
+      moderators: Number(usersSummary.moderators || 0),
+    },
+    sessions: {
+      activeTotal: refreshTokenDb.countAllActive(),
+      myActive: refreshTokenDb.countActiveForUser(req.userId),
+    },
+    recentPending,
+  });
 });
 
 // Admin API for user management
@@ -643,6 +799,35 @@ app.put('/api/admin/users/:id', adminMiddleware, (req, res) => {
     console.error('Update user error:', error);
     res.status(500).json({ error: 'Ошибка обновления пользователя' });
   }
+});
+
+app.get('/api/admin/users/:id', adminMiddleware, (req, res) => {
+  const user = db.prepare('SELECT id, email, name, role, created_at FROM users WHERE id = ?').get(req.params.id);
+  if (!user) return res.status(404).json({ error: 'Пользователь не найден' });
+  res.json({
+    ...user,
+    activeSessions: refreshTokenDb.countActiveForUser(user.id),
+  });
+});
+
+app.post('/api/admin/users/:id/revoke-sessions', adminMiddleware, (req, res) => {
+  const targetId = Number(req.params.id);
+  const user = userDb.findById(targetId);
+  if (!user) return res.status(404).json({ error: 'Пользователь не найден' });
+  const result = refreshTokenDb.revokeAllForUser(targetId);
+  res.json({ success: true, revoked: result.changes });
+});
+
+app.delete('/api/admin/users/:id', adminMiddleware, (req, res) => {
+  const targetId = Number(req.params.id);
+  if (targetId === req.userId) {
+    return res.status(400).json({ error: 'Нельзя удалить собственный аккаунт администратора' });
+  }
+  const result = userDb.deleteById(targetId);
+  if (result.changes === 0) {
+    return res.status(404).json({ error: 'Пользователь не найден' });
+  }
+  res.json({ success: true });
 });
 
 // Favorites API

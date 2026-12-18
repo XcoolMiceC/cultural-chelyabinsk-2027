@@ -1,16 +1,52 @@
 import type { DataProvider, RaRecord } from 'react-admin';
 import { fetchUtils } from 'react-admin';
+import { getCsrfToken, refreshAuthSession } from '../api';
 
-const httpClient = fetchUtils.fetchJson;
+/**
+ * Authenticated HTTP client for React-Admin:
+ * - Always sends HttpOnly JWT cookies (`credentials: 'include'`)
+ * - Automatically attaches Double-Submit `X-CSRF-Token` header on mutations
+ * - Automatically rotates expired Access JWT via `/api/auth/refresh` on 401 and retries once
+ */
+export async function adminHttpClient(
+  url: string,
+  options: fetchUtils.Options = {}
+) {
+  const buildOptions = (): fetchUtils.Options => {
+    const headers = new Headers(
+      options.headers || { Accept: 'application/json' }
+    );
+    const method = (options.method || 'GET').toUpperCase();
+    if (method !== 'GET' && method !== 'HEAD' && method !== 'OPTIONS') {
+      const csrf = getCsrfToken();
+      if (csrf) headers.set('X-CSRF-Token', csrf);
+      if (!headers.has('Content-Type')) {
+        headers.set('Content-Type', 'application/json');
+      }
+    }
+    return {
+      ...options,
+      credentials: 'include',
+      headers,
+    };
+  };
 
-// ---------------------------------------------------------------------------
-// Server data shapes -> the shapes the admin UI works with
-// ---------------------------------------------------------------------------
+  try {
+    return await fetchUtils.fetchJson(url, buildOptions());
+  } catch (err: unknown) {
+    const status = (err as { status?: number })?.status;
+    if (status === 401) {
+      const refreshed = await refreshAuthSession();
+      if (refreshed) {
+        return fetchUtils.fetchJson(url, buildOptions());
+      }
+    }
+    throw err;
+  }
+}
 
 type AnyRec = Record<string, unknown>;
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Rec = RaRecord & AnyRec;
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 type GetListP = Parameters<DataProvider['getList']>[1];
 type GetOneP = Parameters<DataProvider['getOne']>[1];
 type GetManyP = Parameters<DataProvider['getMany']>[1];
@@ -36,8 +72,6 @@ export const statusNames: Record<string, string> = {
   rejected: 'Отклонена',
 };
 
-// A place as the server returns it: snake_case columns plus a formatted
-// `coords: [lat, lon]` array. The admin works with camelCase.
 export function normalizePlace(raw: AnyRec): AnyRec {
   const p = { ...raw };
   if (p.coords && !p.lat) {
@@ -51,10 +85,18 @@ export function normalizePlace(raw: AnyRec): AnyRec {
     p.userName = p.authorName;
   }
   if (p.isPublic === undefined && p.is_public !== undefined) p.isPublic = p.is_public === 1;
+  // Populate flat description fields for PlaceEdit SimpleForm
+  const todayObj = p.today as { desc?: string } | undefined;
+  const historyObj = p.history as { desc?: string } | undefined;
+  if (p.descriptionToday === undefined) {
+    p.descriptionToday = todayObj?.desc ?? p.description_today ?? '';
+  }
+  if (p.descriptionHistory === undefined) {
+    p.descriptionHistory = historyObj?.desc ?? p.description_history ?? '';
+  }
   return p;
 }
 
-// What the server expects when creating/updating a place
 function toPayload(data: AnyRec): AnyRec {
   const payload: AnyRec = {
     title: data.title,
@@ -67,22 +109,24 @@ function toPayload(data: AnyRec): AnyRec {
     descriptionHistory: data.descriptionHistory ?? '',
     isPublic: !!data.isPublic,
   };
-  // Keep the existing photos when the edit form doesn't send new ones
+  if (data.status !== undefined) payload.status = data.status;
+  if (data.rejectReason !== undefined) payload.rejectReason = data.rejectReason;
   if (data.imageToday !== undefined) payload.imageToday = data.imageToday;
   if (data.imageHistory !== undefined) payload.imageHistory = data.imageHistory;
   return payload;
 }
 
-// Map a react-admin filter to the query params the server understands
 function filterParams(filter: AnyRec = {}): URLSearchParams {
   const q = new URLSearchParams();
   const parts: string[] = [];
+  if (filter.search) parts.push(String(filter.search));
   if (filter.title) parts.push(String(filter.title));
   if (filter.address) parts.push(String(filter.address));
   if (filter.userEmail) parts.push(String(filter.userEmail));
   if (parts.length) q.set('search', parts.join(' '));
   if (filter.category) q.set('category', String(filter.category));
   if (filter.status) q.set('status', String(filter.status));
+  if (filter.role) q.set('role', String(filter.role));
   if (filter.isPublic !== undefined && filter.isPublic !== null && filter.isPublic !== '') {
     q.set('isPublic', String(filter.isPublic));
   }
@@ -94,8 +138,6 @@ function placeId(id: string | number): string {
   return s.startsWith('user-') ? s : `user-${s}`;
 }
 
-// ---------------------------------------------------------------------------
-
 const impl = {
   getList: async (resource: string, params: GetListP) => {
     const { page = 1, perPage = 25 } = params.pagination || {};
@@ -103,9 +145,10 @@ const impl = {
     const query = filterParams(params.filter);
 
     if (resource === 'moderator/queue') {
-      // The queue endpoint ignores paging; the list is short by nature
-      const { json } = await httpClient('/api/moderator/queue');
-      const all = ((Array.isArray(json) ? json : []) as AnyRec[]).map(normalizePlace as (r: AnyRec) => Rec);
+      const { json } = await adminHttpClient('/api/moderator/queue');
+      const all = ((Array.isArray(json) ? json : []) as AnyRec[]).map(
+        normalizePlace as (r: AnyRec) => Rec
+      );
       const start = (page - 1) * perPage;
       return { data: all.slice(start, start + perPage) as Rec[], total: all.length };
     }
@@ -114,7 +157,7 @@ const impl = {
     query.append('perPage', String(perPage));
     if (field && order) query.append('sort', `${field}:${order}`);
 
-    const { json } = await httpClient(`/api/${resource}?${query.toString()}`);
+    const { json } = await adminHttpClient(`/api/${resource}?${query.toString()}`);
     const rows: AnyRec[] = Array.isArray(json) ? json : json.data || [];
     const data = (resource.startsWith('moderator/') ? rows.map(normalizePlace) : rows) as Rec[];
     return { data, total: json.total ?? data.length };
@@ -122,12 +165,12 @@ const impl = {
 
   getOne: async (resource: string, params: GetOneP) => {
     const id = resource.startsWith('moderator/') ? placeId(params.id) : params.id;
-    const { json } = await httpClient(`/api/${resource}/${id}`);
+    const { json } = await adminHttpClient(`/api/${resource}/${id}`);
     return { data: (resource.startsWith('moderator/') ? normalizePlace(json) : json) as Rec };
   },
 
   getMany: async (resource: string, params: GetManyP) => {
-    const { json } = await httpClient(`/api/${resource}?ids=${params.ids.join(',')}`);
+    const { json } = await adminHttpClient(`/api/${resource}?ids=${params.ids.join(',')}`);
     const rows: AnyRec[] = Array.isArray(json) ? json : json.data || [];
     return { data: rows as Rec[] };
   },
@@ -137,7 +180,7 @@ const impl = {
   update: async (resource: string, params: UpdateP) => {
     const body = resource.startsWith('moderator/') ? toPayload(params.data) : params.data;
     const id = resource.startsWith('moderator/') ? placeId(params.id) : params.id;
-    const { json } = await httpClient(`/api/${resource}/${id}`, {
+    const { json } = await adminHttpClient(`/api/${resource}/${id}`, {
       method: 'PUT',
       body: JSON.stringify(body),
     });
@@ -148,17 +191,17 @@ const impl = {
   updateMany: async (resource: string, params: UpdateManyP) => {
     const results = await Promise.all(
       params.ids.map((id: string | number) =>
-        httpClient(`/api/${resource}/${placeId(id)}`, {
+        adminHttpClient(`/api/${resource}/${placeId(id)}`, {
           method: 'PUT',
           body: JSON.stringify(toPayload(params.data)),
-        }).then(({ json }) => normalizePlace(json.place || json) as Rec),
-      ),
+        }).then(({ json }) => normalizePlace(json.place || json) as Rec)
+      )
     );
     return { data: results.map((r) => r.id) as (string | number)[] };
   },
 
   create: async (resource: string, params: CreateP) => {
-    const { json } = await httpClient(`/api/${resource}`, {
+    const { json } = await adminHttpClient(`/api/${resource}`, {
       method: 'POST',
       body: JSON.stringify(params.data),
     });
@@ -167,15 +210,16 @@ const impl = {
 
   delete: async (resource: string, params: DeleteP) => {
     const id = resource.startsWith('moderator/') ? placeId(params.id) : params.id;
-    await httpClient(`/api/${resource}/${id}`, { method: 'DELETE' });
+    await adminHttpClient(`/api/${resource}/${id}`, { method: 'DELETE' });
     return { data: { id: params.id } as unknown as RaRecord };
   },
 
   deleteMany: async (resource: string, params: DeleteManyP) => {
     await Promise.all(
-      params.ids.map((id: string | number) =>
-        httpClient(`/api/${resource}/${placeId(id)}`, { method: 'DELETE' }),
-      ),
+      params.ids.map((id: string | number) => {
+        const resolved = resource.startsWith('moderator/') ? placeId(id) : id;
+        return adminHttpClient(`/api/${resource}/${resolved}`, { method: 'DELETE' });
+      })
     );
     return { data: params.ids };
   },

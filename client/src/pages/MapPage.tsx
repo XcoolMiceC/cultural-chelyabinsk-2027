@@ -312,33 +312,33 @@ export function MapPage() {
               />
             )}
 
-            <ZoomControl options={{ position: { right: 16, top: 240 } }} />
+            <ZoomControl options={{ position: { right: 12, top: 150 } }} />
           </Map>
         </YMaps>
       </div>
 
-      {/* 2. Top-Center Coordinates & Active Era Telemetry Pill (Desktop) */}
-      <div className="pointer-events-none fixed top-4 left-1/2 z-30 hidden -translate-x-1/2 items-center gap-2 lg:flex">
-        <div className="pointer-events-auto flex items-center gap-2.5 rounded-full border border-border bg-card/92 px-4 py-2 shadow-[0_10px_28px_-10px_rgba(3,26,41,0.2)] backdrop-blur-[8px]">
+      {/* 2. Bottom-Right Coordinates & Era Telemetry Pill (XL Desktop — zero header collision) */}
+      <div className="pointer-events-none fixed right-4 bottom-8 z-20 hidden items-center xl:flex">
+        <div className="pointer-events-auto flex items-center gap-2 rounded-full border border-border bg-card/92 px-3.5 py-1.5 shadow-[0_10px_28px_-10px_rgba(3,26,41,0.2)] backdrop-blur-[8px]">
           <span
             className="inline-block size-2 rounded-full transition-colors duration-300"
             style={{ backgroundColor: isHistory ? "#B54A35" : "#2F8F6F" }}
           />
           <span
             ref={coordsTextRef}
-            className="font-mono text-[11px] font-semibold tracking-wider text-foreground tabular-nums"
+            className="font-mono text-[10.5px] font-semibold tracking-wider text-foreground tabular-nums"
           >
             {INITIAL_CENTER[0].toFixed(4)}° N · {INITIAL_CENTER[1].toFixed(4)}° E
           </span>
           <span className="h-3 w-px bg-border" aria-hidden="true" />
-          <span className="font-mono text-[10px] font-medium tracking-[0.12em] text-muted-foreground uppercase">
-            {isHistory ? `Архив · ${activeYear}` : "2027 · Культурная столица"}
+          <span className="font-mono text-[10px] font-medium tracking-[0.1em] text-muted-foreground uppercase">
+            {isHistory ? `Архив · ${activeYear}` : "2027"}
           </span>
         </div>
       </div>
 
-      {/* 3. Desktop Left Collapsible Glass Island (Search + Filters + Places + Route Teaser) */}
-      <div className="pointer-events-none fixed top-[74px] bottom-[108px] left-4 z-30 hidden md:flex">
+      {/* 3. Desktop Left Collapsible Glass Island (lg+ >= 1024px so tablets use clean Bottom Sheet) */}
+      <div className="pointer-events-none fixed top-[74px] bottom-5 left-4 z-30 hidden lg:flex">
         <AnimatePresence mode="wait" initial={false}>
           {sidebarCollapsed ? (
             <motion.button
@@ -362,7 +362,7 @@ export function MapPage() {
               exit={reduced ? { opacity: 0 } : { opacity: 0, x: -24 }}
               transition={{ duration: reduced ? 0 : 0.28, ease: [0.16, 1, 0.3, 1] }}
               aria-label="Поиск и список культурных мест"
-              className="pointer-events-auto flex w-[332px] flex-col overflow-hidden rounded-3xl border border-border bg-card/94 shadow-[0_24px_56px_-18px_rgba(3,26,41,0.28)] backdrop-blur-[8px] [contain:layout_paint]"
+              className="pointer-events-auto flex w-[296px] flex-col overflow-hidden rounded-3xl border border-border bg-card/94 shadow-[0_24px_56px_-18px_rgba(3,26,41,0.28)] backdrop-blur-[8px] [contain:layout_paint] xl:w-[332px]"
             >
               {/* Search & Collapse Header */}
               <div className="flex items-center gap-2 border-b border-border/80 p-3.5">
@@ -535,7 +535,7 @@ export function MapPage() {
         </AnimatePresence>
       </div>
 
-      {/* 4. Desktop Right Floating Landmark Card with 21st.dev ImageCompare */}
+      {/* 4. Desktop Right Floating Landmark Card with 21st.dev ImageCompare (lg+) */}
       <AnimatePresence>
         {currentPlace && !routeOpen && (
           <motion.article
@@ -545,7 +545,7 @@ export function MapPage() {
             exit={reduced ? { opacity: 0 } : { opacity: 0, x: 20, scale: 0.98 }}
             transition={{ duration: reduced ? 0 : 0.28, ease: [0.16, 1, 0.3, 1] }}
             aria-label={currentPlace.title}
-            className="fixed top-[74px] right-4 z-30 hidden max-h-[calc(100dvh-228px)] w-[372px] flex-col overflow-hidden rounded-3xl border border-border bg-card/95 shadow-[0_26px_60px_-16px_rgba(3,26,41,0.32)] backdrop-blur-[8px] [contain:layout_paint] md:flex"
+            className="fixed top-[74px] right-4 z-30 hidden max-h-[calc(100dvh-154px)] w-[336px] flex-col overflow-hidden rounded-3xl border border-border bg-card/95 shadow-[0_26px_60px_-16px_rgba(3,26,41,0.32)] backdrop-blur-[8px] [contain:layout_paint] lg:flex xl:w-[372px]"
           >
             {/* Era Switcher Tabs + Close */}
             <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border/70 px-3.5 py-2.5">
@@ -729,7 +729,7 @@ export function MapPage() {
             exit={reduced ? { opacity: 0 } : { opacity: 0, x: 28 }}
             transition={{ duration: reduced ? 0 : 0.28, ease: [0.16, 1, 0.3, 1] }}
             aria-label="Матрица культурного маршрута"
-            className="fixed top-[74px] right-3 bottom-[100px] z-40 flex w-[min(392px,calc(100vw-24px))] flex-col overflow-hidden rounded-3xl border border-border bg-card/96 shadow-2xl backdrop-blur-[8px] [contain:layout_paint] sm:right-4"
+            className="fixed top-[74px] right-3 bottom-5 z-40 flex w-[min(392px,calc(100vw-24px))] flex-col overflow-hidden rounded-3xl border border-border bg-card/96 shadow-2xl backdrop-blur-[8px] [contain:layout_paint] sm:right-4 lg:bottom-20"
           >
             <div className="flex shrink-0 items-start justify-between gap-3 border-b border-border p-4">
               <div>
@@ -812,16 +812,16 @@ export function MapPage() {
         )}
       </AnimatePresence>
 
-      {/* 6. Desktop Bottom-Center Leica Era Timeline Scrubber (above LiquidGlassTabBar) */}
-      <div className="pointer-events-none fixed inset-x-0 bottom-[112px] z-30 hidden justify-center px-4 md:flex">
+      {/* 6. Desktop Bottom-Center Leica Era Timeline Scrubber (clean bottom-5, no bottom bar!) */}
+      <div className="pointer-events-none fixed inset-x-0 bottom-5 z-30 hidden justify-center px-4 lg:flex">
         <EraTimelineScrubber
           activeYear={activeYear}
           onSelectYear={handleDecadeSelect}
         />
       </div>
 
-      {/* 7. Mobile-First Swipeable Bottom Sheet (< 768px) */}
-      <div className="pointer-events-none fixed inset-x-2.5 bottom-[88px] z-30 md:hidden">
+      {/* 7. Mobile & Tablet Swipeable Bottom Sheet (< 1024px) anchored cleanly at bottom edge */}
+      <div className="pointer-events-none fixed inset-x-2.5 bottom-[max(12px,env(safe-area-inset-bottom))] z-30 sm:inset-x-4 lg:hidden">
         <motion.section
           layout
           drag="y"
@@ -934,7 +934,7 @@ export function MapPage() {
                 animate={{ height: "auto", opacity: 1 }}
                 exit={{ height: 0, opacity: 0 }}
                 transition={{ duration: reduced ? 0 : 0.24 }}
-                className="max-h-[54dvh] overflow-y-auto border-t border-border/80 px-3.5 pt-3 pb-4"
+                className="max-h-[64dvh] overflow-y-auto border-t border-border/80 px-3.5 pt-3 pb-4"
               >
                 {sheetMode === "detail" && currentPlace ? (
                   <div className="flex flex-col gap-3">
@@ -1048,13 +1048,12 @@ export function MapPage() {
                 ) : (
                   <div className="flex flex-col gap-3">
                     {/* Mobile Era Scrubber */}
-                    <div className="flex justify-center overflow-x-auto pb-0.5">
-                      <EraTimelineScrubber
-                        activeYear={activeYear}
-                        onSelectYear={handleDecadeSelect}
-                        className="shadow-none"
-                      />
-                    </div>
+                    <EraTimelineScrubber
+                      activeYear={activeYear}
+                      onSelectYear={handleDecadeSelect}
+                      compact
+                      className="shadow-none"
+                    />
 
                     {/* Search */}
                     <div className="relative">

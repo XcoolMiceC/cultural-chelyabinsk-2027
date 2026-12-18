@@ -2,10 +2,9 @@ import { useEffect, useState } from 'react';
 import { useApp } from '../context';
 import { api } from '../api';
 import type { Place } from '../types';
-import { showToast } from '../utils';
 
 export function MyPlacesPage() {
-  const { user, openPlaceModal, navigateTo } = useApp();
+  const { user, openPlaceModal, navigateTo, showPlaceOnMap } = useApp();
   const [places, setPlaces] = useState<Place[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -94,9 +93,7 @@ export function MyPlacesPage() {
                       className="btn-icon"
                       onClick={(e) => {
                         e.stopPropagation();
-                        navigateTo('map');
-                        // TODO: center map on place
-                        showToast('Открыто на карте');
+                        showPlaceOnMap(place.id);
                       }}
                       title="Показать на карте"
                     >

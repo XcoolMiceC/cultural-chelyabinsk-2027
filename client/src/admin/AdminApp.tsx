@@ -6,10 +6,11 @@ import { UserList, UserEdit } from './resources/Users';
 import { PlaceList, PlaceEdit, PlaceShow } from './resources/Places';
 import { QueueList, QueueShow } from './resources/Queue';
 import { adminTheme } from './theme';
+import { AdminLayout } from './AdminLayout';
+import { AdminLoginPage } from './AdminLoginPage';
+import { AdminDashboard } from './AdminDashboard';
 
-// Russian interface for everything react-admin renders by default
 const russianMessages = {
-  // Названия ресурсов: иначе в заголовках страниц показывалось «Moderator/places»
   resources: {
     'moderator/queue': { name: 'Очередь на проверку |||| Очередь на проверку' },
     'moderator/places': { name: 'Метка |||| Метки' },
@@ -51,7 +52,7 @@ const russianMessages = {
       edit: '%{name} #%{id}',
       show: '%{name} #%{id}',
       create: 'Создать %{name}',
-      dashboard: 'Главная',
+      dashboard: 'Обзор',
     },
     message: {
       about: 'О проекте',
@@ -102,18 +103,24 @@ const russianMessages = {
       skip_nav: 'Перейти к содержимому',
     },
     input: {
-      file: { upload_several: 'Перетащите файлы сюда или нажмите, чтобы выбрать',
-             upload_single: 'Перетащите файл сюда или нажмите, чтобы выбрать' },
+      file: {
+        upload_several: 'Перетащите файлы сюда или нажмите, чтобы выбрать',
+        upload_single: 'Перетащите файл сюда или нажмите, чтобы выбрать',
+      },
       password: { toggle_visible: 'Показать пароль', toggle_hidden: 'Скрыть пароль' },
       rich_text: { sanitize_source: 'Убрать HTML', sanitize_content: 'Очистить HTML' },
       search: { clear: 'Очистить поиск' },
       references: { all_missing: 'Все связанные записи не найдены' },
     },
-    sort: { sort_by: 'Сортировать по %{field} %{order}', ASC: 'по возрастанию', DESC: 'по убыванию' },
+    sort: {
+      sort_by: 'Сортировать по %{field} %{order}',
+      ASC: 'по возрастанию',
+      DESC: 'по убыванию',
+    },
     auth: {
       auth_check_error: 'Ошибка проверки входа, повторите вход.',
       user_menu: 'Меню пользователя',
-      username: 'Логин',
+      username: 'Email',
       password: 'Пароль',
       sign_in: 'Войти',
       sign_in_error: 'Ошибка входа, попробуйте ещё раз',
@@ -131,11 +138,36 @@ export function AdminApp() {
       authProvider={authProvider}
       i18nProvider={i18nProvider}
       theme={adminTheme}
+      layout={AdminLayout}
+      loginPage={AdminLoginPage}
+      dashboard={AdminDashboard}
       title="Админка — Культурный Челябинск"
     >
-      <Resource name="moderator/queue" list={QueueList} show={QueueShow} options={{ label: 'Очередь на проверку' }} />
-      <Resource name="moderator/places" list={PlaceList} edit={PlaceEdit} show={PlaceShow} options={{ label: 'Метки' }} />
-      <Resource name="admin/users" list={UserList} edit={UserEdit} options={{ label: 'Пользователи' }} />
+      {(permissions) => (
+        <>
+          <Resource
+            name="moderator/queue"
+            list={QueueList}
+            show={QueueShow}
+            options={{ label: 'Очередь на проверку' }}
+          />
+          <Resource
+            name="moderator/places"
+            list={PlaceList}
+            edit={PlaceEdit}
+            show={PlaceShow}
+            options={{ label: 'Метки' }}
+          />
+          {permissions === 'admin' ? (
+            <Resource
+              name="admin/users"
+              list={UserList}
+              edit={UserEdit}
+              options={{ label: 'Пользователи' }}
+            />
+          ) : null}
+        </>
+      )}
     </Admin>
   );
 }

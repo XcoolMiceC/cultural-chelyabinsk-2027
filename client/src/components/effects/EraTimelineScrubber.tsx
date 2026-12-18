@@ -18,15 +18,17 @@ export const DECADE_STOPS: DecadeStop[] = [
 ];
 
 /**
- * Superdesign Timeline: Chapter Scrubber — Leica-lens precision decade scrubber for the map.
+ * Superdesign Timeline: Chapter Scrubber — responsive Leica-lens precision decade scrubber.
  */
 export function EraTimelineScrubber({
   activeYear,
   onSelectYear,
+  compact = false,
   className,
 }: {
   activeYear: number;
   onSelectYear: (stop: DecadeStop, origin?: { x: number; y: number }) => void;
+  compact?: boolean;
   className?: string;
 }) {
   const reduced = useReducedMotion();
@@ -36,7 +38,8 @@ export function EraTimelineScrubber({
       role="tablist"
       aria-label="Шкала десятилетий Челябинска"
       className={cn(
-        "pointer-events-auto inline-flex items-center gap-1 rounded-full border border-border bg-card/92 p-1.5 shadow-[0_14px_36px_-10px_rgba(3,26,41,0.28)] backdrop-blur-[8px]",
+        "pointer-events-auto inline-flex max-w-full items-center gap-0.5 rounded-full border border-border bg-card/94 p-1 shadow-[0_14px_36px_-10px_rgba(3,26,41,0.28)] backdrop-blur-[8px] sm:gap-1 sm:p-1.5",
+        compact && "w-full justify-between",
         className
       )}
     >
@@ -45,7 +48,7 @@ export function EraTimelineScrubber({
         const isHistory = stop.era === "history";
 
         return (
-          <div key={stop.year} className="flex items-center">
+          <div key={stop.year} className={cn("flex items-center", compact && "flex-1 justify-center")}>
             <button
               type="button"
               role="tab"
@@ -58,13 +61,16 @@ export function EraTimelineScrubber({
                 });
               }}
               className={cn(
-                "relative flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1.5 font-mono text-xs font-semibold transition-colors",
+                "relative flex cursor-pointer items-center justify-center gap-1.5 rounded-full font-mono font-semibold transition-colors",
+                compact
+                  ? "w-full px-1.5 py-1.5 text-[11px]"
+                  : "px-2.5 py-1.5 text-xs sm:px-3",
                 isActive ? "text-white" : "text-muted-foreground hover:text-foreground"
               )}
             >
               {isActive && (
                 <motion.span
-                  layoutId="era-scrubber-pill"
+                  layoutId={compact ? "era-scrubber-pill-mobile" : "era-scrubber-pill"}
                   transition={
                     reduced
                       ? { duration: 0 }
@@ -77,14 +83,14 @@ export function EraTimelineScrubber({
                 />
               )}
               <span className="relative z-10 tabular-nums">{stop.label}</span>
-              {isActive && (
-                <span className="relative z-10 hidden font-sans text-[11px] font-medium opacity-95 sm:inline">
+              {isActive && !compact && (
+                <span className="relative z-10 hidden font-sans text-[11px] font-medium opacity-95 md:inline">
                   · {stop.subtitle}
                 </span>
               )}
             </button>
 
-            {idx < DECADE_STOPS.length - 1 && (
+            {!compact && idx < DECADE_STOPS.length - 1 && (
               <span
                 aria-hidden="true"
                 className="mx-0.5 hidden h-2.5 w-px bg-border sm:inline-block"

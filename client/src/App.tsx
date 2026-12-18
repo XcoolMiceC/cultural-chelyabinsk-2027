@@ -10,14 +10,12 @@ import {
 } from "react";
 import { Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { MotionConfig } from "motion/react";
-import { Calendar, Heart, Map as MapIcon, Route as RouteIcon } from "lucide-react";
 import type { LayerKey, Place, User } from "./types";
 import { api } from "./api";
 import { AppContext, useApp, type AppState, type WaveOrigin } from "./context";
 import { LocalStorage, showToast } from "./utils";
 import { StaggeredMenu } from "./components/layout/StaggeredMenu";
 import { PortalIntro } from "./components/PortalIntro";
-import { LiquidGlassTabBar, type TabBarItem } from "./components/ui/LiquidGlassTabBar";
 import { MapPage } from "./pages/MapPage";
 import "./styles.css";
 
@@ -348,28 +346,8 @@ function Shell({
   eraWave: EraWaveState | null;
   portalReplayToken: number;
 }) {
-  const { currentPage, navigateTo, currentLayer, favorites } = useApp();
+  const { currentLayer } = useApp();
   const isHistory = currentLayer === "history";
-
-  const dockItems = useMemo<TabBarItem[]>(
-    () => [
-      { id: "map", label: "Карта", href: "/", icon: <MapIcon /> },
-      { id: "afisha", label: "Афиша", href: "/afisha", icon: <Calendar /> },
-      { id: "routes", label: "Маршруты", href: "/routes", icon: <RouteIcon /> },
-      {
-        id: "favorites",
-        label: "Избранное",
-        href: "/favorites",
-        icon: <Heart />,
-        badge: favorites.length > 0 ? String(favorites.length) : undefined,
-      },
-    ],
-    [favorites.length]
-  );
-
-  const activeDockId = dockItems.some((item) => item.id === currentPage)
-    ? currentPage
-    : undefined;
 
   return (
     <div className="app-shell" data-era={currentLayer}>
@@ -398,7 +376,7 @@ function Shell({
       {/* Superdesign Architectural Portal Intro */}
       <PortalIntro replayToken={portalReplayToken} />
 
-      {/* Superdesign Floating Brand + StaggeredMenu Drawer */}
+      {/* Unified Responsive Top Header + StaggeredMenu Drawer (no bottom bar) */}
       <StaggeredMenu />
 
       {/* Active Page Content (secondary routes code-split via Suspense) */}
@@ -411,26 +389,6 @@ function Shell({
           <Route path="/my-places" element={<MyPlacesPage />} />
         </Routes>
       </Suspense>
-
-      {/* 21st.dev Liquid Glass Bottom Navigation Dock (distortion=0 for smooth low-end GPU FPS) */}
-      <LiquidGlassTabBar
-        items={dockItems}
-        activeId={activeDockId}
-        placement="fixed"
-        accent={isHistory ? "#B54A35" : "#2F8F6F"}
-        onAccent="#FFFFFF"
-        glass={{
-          blur: 10,
-          opacity: 0.84,
-          saturation: 1.4,
-          distortion: 0,
-          tint: isHistory ? "#FFFCF5" : "#FFFFFF",
-        }}
-        onNavigate={(item, event) => {
-          event.preventDefault();
-          navigateTo(item.id);
-        }}
-      />
     </div>
   );
 }

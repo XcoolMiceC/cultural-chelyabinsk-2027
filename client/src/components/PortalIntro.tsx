@@ -12,8 +12,9 @@ interface PortalIntroProps {
 }
 
 /**
- * Superdesign Portal Hero (split curtain parting to uncover the live map)
- * + Superdesign TextPressure ("ЧЕЛЯБИНСК") & TextBlurReveal.
+ * Superdesign Portal Hero — responsive vertical split on portrait phones (top/bottom bands)
+ * and horizontal split on tablet/desktop (left/right architectural curtains),
+ * parting cleanly to uncover the live map.
  */
 export function PortalIntro({ replayToken, onDismissed }: PortalIntroProps) {
   const [visible, setVisible] = useState<boolean>(() => {
@@ -26,25 +27,23 @@ export function PortalIntro({ replayToken, onDismissed }: PortalIntroProps) {
   const [parting, setParting] = useState(false);
 
   const rootRef = useRef<HTMLDivElement>(null);
-  const leftDoorRef = useRef<HTMLDivElement>(null);
-  const rightDoorRef = useRef<HTMLDivElement>(null);
+  const firstDoorRef = useRef<HTMLDivElement>(null);
+  const secondDoorRef = useRef<HTMLDivElement>(null);
   const centerRef = useRef<HTMLDivElement>(null);
   const seamRef = useRef<HTMLDivElement>(null);
 
-  // Reopen whenever user requests replay from StaggeredMenu
   useEffect(() => {
     if (replayToken === 0) return;
     setParting(false);
     setVisible(true);
   }, [replayToken]);
 
-  // Reset transforms on mount/replay
   useEffect(() => {
     if (!visible) return;
-    if (leftDoorRef.current) gsap.set(leftDoorRef.current, { xPercent: 0 });
-    if (rightDoorRef.current) gsap.set(rightDoorRef.current, { xPercent: 0 });
+    if (firstDoorRef.current) gsap.set(firstDoorRef.current, { xPercent: 0, yPercent: 0 });
+    if (secondDoorRef.current) gsap.set(secondDoorRef.current, { xPercent: 0, yPercent: 0 });
     if (centerRef.current) gsap.set(centerRef.current, { opacity: 1, scale: 1 });
-    if (seamRef.current) gsap.set(seamRef.current, { opacity: 1, scaleY: 1 });
+    if (seamRef.current) gsap.set(seamRef.current, { opacity: 1, scaleX: 1, scaleY: 1 });
   }, [visible]);
 
   const handleOpenMap = useCallback(() => {
@@ -57,12 +56,13 @@ export function PortalIntro({ replayToken, onDismissed }: PortalIntroProps) {
     }
 
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (reduced || !leftDoorRef.current || !rightDoorRef.current) {
+    if (reduced || !firstDoorRef.current || !secondDoorRef.current) {
       setVisible(false);
       onDismissed?.();
       return;
     }
 
+    const isMobilePortrait = window.matchMedia("(max-width: 639px)").matches;
     const tl = gsap.timeline({
       onComplete: () => {
         setVisible(false);
@@ -74,33 +74,32 @@ export function PortalIntro({ replayToken, onDismissed }: PortalIntroProps) {
     tl.to(centerRef.current, {
       opacity: 0,
       scale: 0.94,
-      duration: 0.34,
+      duration: 0.3,
       ease: "power2.in",
     })
       .to(
         seamRef.current,
         {
-          scaleY: 0,
           opacity: 0,
-          duration: 0.28,
+          duration: 0.24,
           ease: "power2.in",
         },
         "<"
       )
       .to(
-        leftDoorRef.current,
+        firstDoorRef.current,
         {
-          xPercent: -102,
-          duration: 0.95,
+          ...(isMobilePortrait ? { yPercent: -104 } : { xPercent: -102 }),
+          duration: 0.9,
           ease: "power4.inOut",
         },
-        "-=0.06"
+        "-=0.05"
       )
       .to(
-        rightDoorRef.current,
+        secondDoorRef.current,
         {
-          xPercent: 102,
-          duration: 0.95,
+          ...(isMobilePortrait ? { yPercent: 104 } : { xPercent: 102 }),
+          duration: 0.9,
           ease: "power4.inOut",
         },
         "<"
@@ -126,12 +125,23 @@ export function PortalIntro({ replayToken, onDismissed }: PortalIntroProps) {
       role="dialog"
       aria-modal="true"
       aria-label="Вход на интерактивную карту «Культурный Челябинск 2027»"
-      className="fixed inset-0 z-[95] flex overflow-hidden"
+      className="fixed inset-0 z-[95] flex flex-col overflow-hidden sm:flex-row"
     >
-      {/* Left Door: Archival Chelyabinsk Panorama ("Было") */}
+      {/* Always-accessible top-right Skip button on both mobile & desktop */}
+      <button
+        type="button"
+        onClick={handleOpenMap}
+        aria-label="Пропустить заставку"
+        className="fixed top-3.5 right-3.5 z-40 inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-white/25 bg-black/40 px-3 py-1.5 text-xs font-medium text-white/95 backdrop-blur-md transition-colors hover:border-white/50 hover:bg-black/60 sm:top-6 sm:right-6"
+      >
+        <span className="hidden sm:inline">Пропустить</span>
+        <X className="size-3.5" aria-hidden="true" />
+      </button>
+
+      {/* First Door (Top on mobile / Left on desktop): Archival Chelyabinsk ("Было") */}
       <div
-        ref={leftDoorRef}
-        className="relative flex h-full w-1/2 flex-col justify-between overflow-hidden bg-[#2E251E] p-6 text-[#FFFCF5] sm:p-10"
+        ref={firstDoorRef}
+        className="relative flex h-1/2 w-full flex-col justify-between overflow-hidden bg-[#2E251E] p-4 text-[#FFFCF5] sm:h-full sm:w-1/2 sm:p-8 lg:p-10"
       >
         <img
           src={`${import.meta.env.BASE_URL}images/portal-history.webp`}
@@ -141,17 +151,17 @@ export function PortalIntro({ replayToken, onDismissed }: PortalIntroProps) {
         />
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#251C15]/75 via-[#2E251E]/25 to-[#251C15]/82"
+          className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#251C15]/75 via-[#2E251E]/22 to-[#251C15]/82"
         />
 
-        <div className="relative z-10 flex items-center gap-2.5">
+        <div className="relative z-10 flex items-center gap-2">
           <span className="inline-block size-2 rounded-full bg-[#D9A773]" />
-          <span className="font-mono text-[11px] font-semibold tracking-[0.16em] text-[#F5E6D3] uppercase drop-shadow-sm">
+          <span className="font-mono text-[10.5px] font-semibold tracking-[0.15em] text-[#F5E6D3] uppercase drop-shadow-sm sm:text-[11px]">
             Было · 1903–1990
           </span>
         </div>
 
-        <div className="relative z-10 max-w-xs">
+        <div className="relative z-10 hidden max-w-xs sm:block">
           <div className="font-mono text-[11px] tracking-[0.12em] text-[#F5E6D3] uppercase drop-shadow-sm">
             Старый Челябинск · панорама города
           </div>
@@ -161,10 +171,10 @@ export function PortalIntro({ replayToken, onDismissed }: PortalIntroProps) {
         </div>
       </div>
 
-      {/* Right Door: Contemporary Chelyabinsk Panorama ("Стало") */}
+      {/* Second Door (Bottom on mobile / Right on desktop): Contemporary Chelyabinsk ("Стало") */}
       <div
-        ref={rightDoorRef}
-        className="relative flex h-full w-1/2 flex-col justify-between overflow-hidden bg-[#031A29] p-6 text-[#F7F5F0] sm:p-10"
+        ref={secondDoorRef}
+        className="relative flex h-1/2 w-full flex-col justify-end overflow-hidden bg-[#031A29] p-4 text-[#F7F5F0] sm:h-full sm:w-1/2 sm:justify-between sm:p-8 lg:p-10"
       >
         <img
           src={`${import.meta.env.BASE_URL}images/portal-today.webp`}
@@ -174,30 +184,25 @@ export function PortalIntro({ replayToken, onDismissed }: PortalIntroProps) {
         />
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#031A29]/70 via-[#031A29]/18 to-[#031A29]/82"
+          className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#031A29]/68 via-[#031A29]/18 to-[#031A29]/84"
         />
 
-        <div className="relative z-10 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5">
+        <div className="relative z-10 hidden items-center gap-2 sm:flex">
+          <span className="inline-block size-2 rounded-full bg-[#2F8F6F]" />
+          <span className="font-mono text-[11px] font-semibold tracking-[0.16em] text-[#D7F0E6] uppercase drop-shadow-sm">
+            Стало · 2027
+          </span>
+        </div>
+
+        <div className="relative z-10 flex items-end justify-between gap-3 sm:ml-auto sm:block sm:max-w-xs sm:text-right">
+          <div className="flex items-center gap-2 sm:hidden">
             <span className="inline-block size-2 rounded-full bg-[#2F8F6F]" />
-            <span className="font-mono text-[11px] font-semibold tracking-[0.16em] text-[#D7F0E6] uppercase drop-shadow-sm">
+            <span className="font-mono text-[10.5px] font-semibold tracking-[0.15em] text-[#D7F0E6] uppercase drop-shadow-sm">
               Стало · 2027
             </span>
           </div>
 
-          <button
-            type="button"
-            onClick={handleOpenMap}
-            aria-label="Пропустить заставку"
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-white/25 bg-black/35 px-3 py-1.5 text-xs font-medium text-white/95 backdrop-blur-md transition-colors hover:border-white/50 hover:bg-black/50"
-          >
-            <span className="hidden sm:inline">Пропустить</span>
-            <X className="size-3.5" aria-hidden="true" />
-          </button>
-        </div>
-
-        <div className="relative z-10 ml-auto max-w-xs text-right">
-          <div className="font-mono text-[11px] tracking-[0.12em] text-[#D7F0E6] uppercase drop-shadow-sm">
+          <div className="font-mono text-[10px] tracking-[0.12em] text-[#D7F0E6] uppercase drop-shadow-sm sm:text-[11px]">
             Культурная столица · 55.17° N
           </div>
           <p className="mt-2 hidden font-display text-2xl leading-snug font-medium text-[#F7F5F0] drop-shadow-sm md:block">
@@ -206,33 +211,33 @@ export function PortalIntro({ replayToken, onDismissed }: PortalIntroProps) {
         </div>
       </div>
 
-      {/* Central Hairline Seam */}
+      {/* Central Hairline Seam (horizontal on portrait mobile, vertical on desktop) */}
       <div
         ref={seamRef}
         aria-hidden="true"
-        className="pointer-events-none absolute inset-y-0 left-1/2 z-20 w-px -translate-x-1/2 bg-gradient-to-b from-transparent via-white/55 to-transparent"
+        className="pointer-events-none absolute inset-x-0 top-1/2 z-20 h-px -translate-y-1/2 bg-gradient-to-r from-transparent via-white/55 to-transparent sm:inset-x-auto sm:inset-y-0 sm:top-0 sm:left-1/2 sm:h-auto sm:w-px sm:-translate-x-1/2 sm:translate-y-0 sm:bg-gradient-to-b"
       />
 
       {/* Central Architectural Seal + Kinetic TextPressure */}
       <div
         ref={centerRef}
-        className="pointer-events-none absolute inset-0 z-30 flex flex-col items-center justify-center px-5 text-center"
+        className="pointer-events-none absolute inset-0 z-30 flex flex-col items-center justify-center px-3.5 text-center sm:px-5"
       >
-        <div className="pointer-events-auto flex w-full max-w-3xl flex-col items-center rounded-3xl border border-white/22 bg-[#031A29]/62 px-6 py-7 shadow-[0_32px_80px_-20px_rgba(0,0,0,0.65)] backdrop-blur-md sm:px-10 sm:py-10">
+        <div className="pointer-events-auto flex w-full max-w-[360px] flex-col items-center rounded-3xl border border-white/22 bg-[#031A29]/68 px-5 py-6 shadow-[0_32px_80px_-20px_rgba(0,0,0,0.65)] backdrop-blur-md sm:max-w-2xl sm:px-9 sm:py-9 lg:max-w-3xl lg:px-10 lg:py-10">
           <img
             src={`${import.meta.env.BASE_URL}images/logo.webp`}
             alt="Логотип проекта «Культурный Челябинск — 2027»"
-            className="mb-3 h-14 w-auto object-contain drop-shadow-[0_6px_18px_rgba(0,0,0,0.45)] sm:h-16"
+            className="mb-2.5 h-12 w-auto object-contain drop-shadow-[0_6px_18px_rgba(0,0,0,0.45)] sm:mb-3 sm:h-16"
           />
 
-          <div className="mb-3.5 inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3.5 py-1 font-mono text-[11px] font-medium tracking-[0.18em] text-[#F7F5F0] uppercase">
+          <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1 font-mono text-[10px] font-medium tracking-[0.14em] text-[#F7F5F0] uppercase sm:mb-3.5 sm:px-3.5 sm:text-[11px] sm:tracking-[0.18em]">
             <span>Культурная столица России · 2027</span>
           </div>
 
           <TextPressure
             text="ЧЕЛЯБИНСК"
             as="h1"
-            className="text-center text-[clamp(2.5rem,9vw,6.2rem)] font-bold text-[#F7F5F0] drop-shadow-[0_6px_28px_rgba(0,0,0,0.45)]"
+            className="text-center text-[clamp(2.15rem,10.5vw,6rem)] font-bold text-[#F7F5F0] drop-shadow-[0_6px_28px_rgba(0,0,0,0.45)]"
             minWeight={320}
             maxWeight={920}
             minWidth={85}
@@ -242,14 +247,14 @@ export function PortalIntro({ replayToken, onDismissed }: PortalIntroProps) {
           <TextBlurReveal
             text="Две эпохи города на одной живой карте"
             as="p"
-            className="mt-4 justify-center font-display text-xl font-medium text-[#EFECE3] sm:text-2xl"
+            className="mt-3 justify-center font-display text-lg font-medium text-[#EFECE3] sm:mt-4 sm:text-2xl"
           />
 
-          <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
+          <div className="mt-5 flex flex-wrap items-center justify-center gap-3 sm:mt-7">
             <button
               type="button"
               onClick={handleOpenMap}
-              className="group inline-flex cursor-pointer items-center gap-2.5 rounded-full bg-[#F7F5F0] px-7 py-3.5 text-sm font-bold text-[#031A29] shadow-[0_14px_34px_-10px_rgba(0,0,0,0.5)] transition-[background-color,transform] duration-200 hover:bg-white active:scale-[0.98]"
+              className="group inline-flex cursor-pointer items-center gap-2.5 rounded-full bg-[#F7F5F0] px-6 py-3 text-sm font-bold text-[#031A29] shadow-[0_14px_34px_-10px_rgba(0,0,0,0.5)] transition-[background-color,transform] duration-200 hover:bg-white active:scale-[0.98] sm:px-7 sm:py-3.5"
             >
               <span>Открыть карту времени</span>
               <ArrowRight
@@ -259,7 +264,7 @@ export function PortalIntro({ replayToken, onDismissed }: PortalIntroProps) {
             </button>
           </div>
 
-          <div className="mt-5 font-mono text-[11px] tracking-[0.12em] text-white/60 uppercase">
+          <div className="mt-4 font-mono text-[10px] tracking-[0.12em] text-white/65 uppercase sm:mt-5 sm:text-[11px]">
             1903 · 1930 · 1960 · 1990 · 2027
           </div>
         </div>

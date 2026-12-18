@@ -7,6 +7,12 @@ function assetUrl(relative: string): string {
   return `${BASE}${relative.replace(/^\//, "")}`;
 }
 
+export function getCsrfToken(): string | null {
+  if (typeof document === "undefined") return null;
+  const match = document.cookie.match(/(?:^|;\s*)csrf_token=([^;]+)/);
+  return match ? decodeURIComponent(match[1]) : null;
+}
+
 const STATIC_SYSTEM_PLACES: Place[] = [
   {
     id: "theatre",
@@ -140,25 +146,95 @@ function filterStaticPlaces(
   return result;
 }
 
-interface ApiResult<T> {
+export interface ApiResult<T> {
   ok: boolean;
   status: number;
   data: T;
 }
 
-async function request<T>(
+export interface AuthSessionInfo {
+  authType: string;
+  activeSessions: number;
+  accessExpiresAt: string | null;
+  accessTtlSeconds: number;
+}
+
+export interface ActiveSessionRow {
+  id: number;
+  jti: string;
+  user_agent: string | null;
+  ip_address: string | null;
+  created_at: string;
+  expires_at: string;
+}
+
+export interface AdminStats {
+  places: {
+    total: number;
+    pending: number;
+    approved: number;
+    rejected: number;
+    publicCount: number;
+    systemCount: number;
+  };
+  users: {
+    total: number;
+    admins: number;
+    moderators: number;
+  };
+  sessions: {
+    activeTotal: number;
+    myActive: number;
+  };
+  recentPending: Place[];
+}
+
+// Single-flight silent JWT refresh so concurrent 401s share one rotation call
+let refreshInFlight: Promise<boolean> | null = null;
+
+export async function refreshAuthSession(): Promise<boolean> {
+  if (IS_STATIC_DEMO) return false;
+  if (refreshInFlight) return refreshInFlight;
+
+  refreshInFlight = (async () => {
+    try {
+      const res = await fetch("/api/auth/refresh", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+      });
+      return res.ok;
+    } catch {
+      return false;
+    } finally {
+      refreshInFlight = null;
+    }
+  })();
+
+  return refreshInFlight;
+}
+
+async function rawFetch<T>(
   path: string,
   options?: RequestInit
 ): Promise<ApiResult<T>> {
   try {
+    const method = (options?.method || "GET").toUpperCase();
+    const csrf =
+      method !== "GET" && method !== "HEAD" && method !== "OPTIONS"
+        ? getCsrfToken()
+        : null;
+
     const response = await fetch(path, {
       credentials: "include",
       ...options,
       headers: {
         "Content-Type": "application/json",
+        ...(csrf ? { "X-CSRF-Token": csrf } : {}),
         ...options?.headers,
       },
     });
+
     const contentType = response.headers.get("content-type") || "";
     if (!contentType.includes("application/json")) {
       return { ok: false, status: response.status, data: {} as T };
@@ -168,6 +244,27 @@ async function request<T>(
   } catch {
     return { ok: false, status: 0, data: {} as T };
   }
+}
+
+async function request<T>(
+  path: string,
+  options?: RequestInit,
+  allowRefresh = true
+): Promise<ApiResult<T>> {
+  const res = await rawFetch<T>(path, options);
+  const isAuthBypass =
+    path === "/api/auth/login" ||
+    path === "/api/auth/register" ||
+    path === "/api/auth/refresh" ||
+    path === "/api/auth/logout";
+
+  if (res.status === 401 && allowRefresh && !isAuthBypass) {
+    const refreshed = await refreshAuthSession();
+    if (refreshed) {
+      return rawFetch<T>(path, options);
+    }
+  }
+  return res;
 }
 
 export interface PlacePayload {
@@ -184,6 +281,14 @@ export interface PlacePayload {
   imageHistory?: string | null;
 }
 
+export interface AuthResponse {
+  success: boolean;
+  user: User;
+  accessToken?: string;
+  expiresIn?: number;
+  error?: string;
+}
+
 export const api = {
   auth: {
     login(email: string, password: string) {
@@ -194,13 +299,17 @@ export const api = {
           data: {
             success: false,
             error: "Вход доступен при локальном запуске сервера (node dev.mjs)",
-          } as unknown as User & { success: boolean },
+          } as unknown as AuthResponse,
         });
       }
-      return request<User & { success: boolean }>("/api/auth/login", {
-        method: "POST",
-        body: JSON.stringify({ email, password }),
-      });
+      return request<AuthResponse>(
+        "/api/auth/login",
+        {
+          method: "POST",
+          body: JSON.stringify({ email, password }),
+        },
+        false
+      );
     },
     register(name: string, email: string, password: string) {
       if (IS_STATIC_DEMO) {
@@ -210,19 +319,43 @@ export const api = {
           data: {
             success: false,
             error: "Регистрация доступна при локальном запуске сервера (node dev.mjs)",
-          } as unknown as { success: boolean; user: User },
+          } as unknown as AuthResponse,
         });
       }
-      return request<{ success: boolean; user: User }>("/api/auth/register", {
-        method: "POST",
-        body: JSON.stringify({ name, email, password }),
-      });
+      return request<AuthResponse>(
+        "/api/auth/register",
+        {
+          method: "POST",
+          body: JSON.stringify({ name, email, password }),
+        },
+        false
+      );
+    },
+    refresh() {
+      if (IS_STATIC_DEMO) {
+        return Promise.resolve({
+          ok: false,
+          status: 503,
+          data: {} as AuthResponse,
+        });
+      }
+      return rawFetch<AuthResponse>("/api/auth/refresh", { method: "POST" });
     },
     logout() {
       if (IS_STATIC_DEMO) {
         return Promise.resolve({ ok: true, status: 200, data: { success: true } });
       }
-      return request<{ success: boolean }>("/api/auth/logout", {
+      return request<{ success: boolean }>(
+        "/api/auth/logout",
+        { method: "POST" },
+        false
+      );
+    },
+    logoutAll() {
+      if (IS_STATIC_DEMO) {
+        return Promise.resolve({ ok: true, status: 200, data: { success: true } });
+      }
+      return request<{ success: boolean }>("/api/auth/logout-all", {
         method: "POST",
       });
     },
@@ -231,10 +364,32 @@ export const api = {
         return Promise.resolve({
           ok: false,
           status: 401,
-          data: {} as { user: User },
+          data: {} as { user: User; session?: AuthSessionInfo },
         });
       }
-      return request<{ user: User }>("/api/auth/me");
+      return request<{ user: User; session?: AuthSessionInfo }>("/api/auth/me");
+    },
+    sessions() {
+      if (IS_STATIC_DEMO) {
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          data: { sessions: [] as ActiveSessionRow[] },
+        });
+      }
+      return request<{ sessions: ActiveSessionRow[] }>("/api/auth/sessions");
+    },
+  },
+
+  admin: {
+    stats() {
+      return request<AdminStats>("/api/admin/stats");
+    },
+    revokeUserSessions(userId: number | string) {
+      return request<{ success: boolean; revoked: number }>(
+        `/api/admin/users/${userId}/revoke-sessions`,
+        { method: "POST" }
+      );
     },
   },
 

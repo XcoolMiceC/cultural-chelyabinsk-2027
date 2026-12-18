@@ -3,17 +3,14 @@ import { api } from '../api';
 
 export const authProvider: AuthProvider = {
   login: async ({ username, password }) => {
-    // username = email
-    const result = await api.auth.login(username, password);
+    const result = await api.auth.login(String(username || '').trim(), String(password || ''));
     if (!result.ok) {
-      throw new Error((result.data as { error?: string }).error || 'Ошибка входа');
+      throw new Error(result.data?.error || 'Неверный email или пароль');
     }
-    // /api/auth/login не возвращает роль — берём её из /api/auth/me
-    const me = await api.auth.me();
-    const user = me.ok ? me.data.user : null;
+    const user = result.data.user;
     if (!user || (user.role !== 'admin' && user.role !== 'moderator')) {
       await api.auth.logout();
-      throw new Error('Недостаточно прав для доступа к админке');
+      throw new Error('Недостаточно прав: требуется роль администратора или модератора');
     }
     return Promise.resolve();
   },
@@ -24,13 +21,14 @@ export const authProvider: AuthProvider = {
   },
 
   checkAuth: async () => {
+    // api.auth.me() automatically rotates refresh_token cookie on 401 before failing
     const result = await api.auth.me();
     if (!result.ok) {
-      throw new Error('Не авторизован');
+      return Promise.reject({ message: false });
     }
     const user = result.data.user;
     if (!user || (user.role !== 'admin' && user.role !== 'moderator')) {
-      throw new Error('Недостаточно прав');
+      return Promise.reject({ message: false });
     }
     return Promise.resolve();
   },
@@ -47,7 +45,12 @@ export const authProvider: AuthProvider = {
     const result = await api.auth.me();
     if (!result.ok) throw new Error('Не авторизован');
     const user = result.data.user;
-    return Promise.resolve({ id: user.id, fullName: user.name, email: user.email });
+    return Promise.resolve({
+      id: user.id,
+      fullName: user.name,
+      email: user.email,
+      role: user.role,
+    });
   },
 
   getPermissions: async () => {

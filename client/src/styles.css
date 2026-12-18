@@ -292,19 +292,19 @@
     height: 100%;
     overflow-y: auto;
     background-color: var(--background);
-    padding-top: 72px;
-    padding-bottom: 120px;
+    padding-top: 76px;
+    padding-bottom: max(48px, env(safe-area-inset-bottom));
   }
 
   .page-container {
     max-width: 1320px;
     margin: 0 auto;
-    padding: 32px 20px 48px;
+    padding: 24px 16px 40px;
   }
 
   @media (min-width: 640px) {
     .page-container {
-      padding: 40px 32px 64px;
+      padding: 36px 28px 56px;
     }
   }
 
@@ -433,9 +433,24 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
-    margin-bottom: 28px;
-    gap: 20px;
+    margin-bottom: 24px;
+    gap: 16px;
     flex-wrap: wrap;
+  }
+
+  @media (max-width: 639px) {
+    .afisha-controls {
+      flex-direction: column;
+      align-items: stretch;
+    }
+
+    .month-selector {
+      justify-content: center;
+    }
+
+    .afisha-controls .filter-row {
+      justify-content: center;
+    }
   }
 
   .month-selector {
@@ -469,8 +484,8 @@
 
   .events-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
-    gap: 22px;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+    gap: 18px;
   }
 
   .event-card {
@@ -565,9 +580,9 @@
   /* Routes */
   .route-categories-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-    gap: 20px;
-    margin-bottom: 48px;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
+    gap: 16px;
+    margin-bottom: 40px;
   }
 
   .route-category-card {
@@ -662,7 +677,7 @@
 
   .route-meta-row {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(auto-fit, minmax(92px, 1fr));
     gap: 12px;
     margin-bottom: 20px;
   }
@@ -761,8 +776,8 @@
   .favorites-grid,
   .my-places-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
-    gap: 20px;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+    gap: 18px;
   }
 
   .my-place-card {

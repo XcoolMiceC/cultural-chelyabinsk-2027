@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { motion, useReducedMotion } from "motion/react";
-import { Loader2, Lock, Mail, User as UserIcon, X } from "lucide-react";
+import { Loader2, Lock, Mail, ShieldCheck, User as UserIcon, X } from "lucide-react";
 import { api } from "@/api";
 import type { User } from "@/types";
 
@@ -208,6 +208,11 @@ export function LoginModal({ type, onClose, onSuccess, onSwitch }: Props) {
                   : "Зарегистрироваться"}
             </span>
           </button>
+
+          <div className="mt-1 flex items-center justify-center gap-1.5 font-mono text-[10px] text-muted-foreground">
+            <ShieldCheck className="size-3.5 text-[#2F8F6F]" aria-hidden="true" />
+            <span>JWT-токен · HttpOnly Cookie · CSRF</span>
+          </div>
         </form>
       </motion.div>
     </div>
